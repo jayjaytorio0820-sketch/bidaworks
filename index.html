@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BidaWorks</title>
+<link rel="stylesheet" href="styles.css">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<meta name="claude:search" content="BidaWorks by jaydevs, a client-to-website pipeline for a web designer. An inbox gathers client messages from connected Facebook Pages, auto-summarizes each into a brief with industry, style, features, budget and deadline, and pushes it to an inspiration finder that ranks 500 saved websites. Also has tier-based starting quotes from a pricing guide, a project status board and connected pages settings. Warm paper and deep ink look with BidaWorks orange 3D buttons and the BidaWorks star badge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+</head>
+<body>
+<script src="bw-auth.js" data-badge="<svg class=&quot;bw&quot; width=&quot;48&quot; height=&quot;48&quot; viewBox=&quot;-2 -6 116 116&quot; aria-hidden=&quot;true&quot;><rect x=&quot;10&quot; y=&quot;10&quot; width=&quot;100&quot; height=&quot;100&quot; rx=&quot;24&quot; fill=&quot;#16142B&quot;/><rect x=&quot;8&quot; y=&quot;8&quot; width=&quot;100&quot; height=&quot;100&quot; rx=&quot;24&quot; fill=&quot;#5E1A05&quot;/><rect x=&quot;6&quot; y=&quot;6&quot; width=&quot;100&quot; height=&quot;100&quot; rx=&quot;24&quot; fill=&quot;#7A2306&quot;/><rect x=&quot;4&quot; y=&quot;4&quot; width=&quot;100&quot; height=&quot;100&quot; rx=&quot;24&quot; fill=&quot;#9C2D08&quot;/><rect x=&quot;2&quot; y=&quot;2&quot; width=&quot;100&quot; height=&quot;100&quot; rx=&quot;24&quot; fill=&quot;#C2380B&quot;/><rect width=&quot;100&quot; height=&quot;100&quot; rx=&quot;24&quot; fill=&quot;#FF5A1F&quot;/><path transform=&quot;translate(4 4)&quot; fill=&quot;#7A2306&quot; fill-rule=&quot;evenodd&quot; d=&quot;M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z&quot;/><path transform=&quot;translate(3 3)&quot; fill=&quot;#9C2D08&quot; fill-rule=&quot;evenodd&quot; d=&quot;M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z&quot;/><path transform=&quot;translate(2 2)&quot; fill=&quot;#C2380B&quot; fill-rule=&quot;evenodd&quot; d=&quot;M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z&quot;/><path transform=&quot;translate(1 1)&quot; fill=&quot;#E4E0E8&quot; fill-rule=&quot;evenodd&quot; d=&quot;M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z&quot;/><path fill=&quot;#fff&quot; fill-rule=&quot;evenodd&quot; d=&quot;M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z&quot;/><path class=&quot;spk&quot; d=&quot;M84 -2 Q84 14 100 14 Q84 14 84 30 Q84 14 68 14 Q84 14 84 -2 Z&quot; fill=&quot;#fff&quot; stroke=&quot;#16142B&quot; stroke-width=&quot;4&quot; stroke-linejoin=&quot;round&quot;/></svg>"></script>
+
+<div class="shell">
+<aside class="side" id="side">
+  <div class="logo"><svg class="bw" width="40" height="40" viewBox="-2 -6 116 116" aria-hidden="true"><rect x="10" y="10" width="100" height="100" rx="24" fill="#16142B"/><rect x="8" y="8" width="100" height="100" rx="24" fill="#5E1A05"/><rect x="6" y="6" width="100" height="100" rx="24" fill="#7A2306"/><rect x="4" y="4" width="100" height="100" rx="24" fill="#9C2D08"/><rect x="2" y="2" width="100" height="100" rx="24" fill="#C2380B"/><rect width="100" height="100" rx="24" fill="#FF5A1F"/><path transform="translate(4 4)" fill="#7A2306" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path transform="translate(3 3)" fill="#9C2D08" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path transform="translate(2 2)" fill="#C2380B" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path transform="translate(1 1)" fill="#E4E0E8" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path fill="#fff" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path class="spk" d="M84 -2 Q84 14 100 14 Q84 14 84 30 Q84 14 68 14 Q84 14 84 -2 Z" fill="#fff" stroke="#16142B" stroke-width="4" stroke-linejoin="round"/></svg><div><b>Bida<span class="wk">Works</span></b><small>by <span>jaydevs</span></small></div></div>
+  <nav id="navs"></nav>
+  <div class="sep">CONNECTED PAGES</div>
+  <div id="sidePages"></div>
+  <button class="pg" data-go="pages" style="text-align:left">+ Add Page</button>
+  <button class="me" id="meBtn" style="width:100%;text-align:left;border-left:0;border-right:0;border-bottom:0;background:none;cursor:pointer" aria-label="Team and account"><div class="av" id="meAv">JJ</div><div style="flex:1;min-width:0"><b style="font-weight:600" id="meName">Jay Jay</b><div class="muted" style="font-size:12px" id="meRole">Admin</div></div><span class="muted" style="font-size:12px">Team</span></button>
+</aside>
+<div>
+<div class="mtop"><button class="gh sm" id="menuBtn" aria-label="Open menu">☰</button><svg class="bw" width="28" height="28" viewBox="-2 -6 116 116" aria-hidden="true"><rect x="10" y="10" width="100" height="100" rx="24" fill="#16142B"/><rect x="8" y="8" width="100" height="100" rx="24" fill="#5E1A05"/><rect x="6" y="6" width="100" height="100" rx="24" fill="#7A2306"/><rect x="4" y="4" width="100" height="100" rx="24" fill="#9C2D08"/><rect x="2" y="2" width="100" height="100" rx="24" fill="#C2380B"/><rect width="100" height="100" rx="24" fill="#FF5A1F"/><path transform="translate(4 4)" fill="#7A2306" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path transform="translate(3 3)" fill="#9C2D08" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path transform="translate(2 2)" fill="#C2380B" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path transform="translate(1 1)" fill="#E4E0E8" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path fill="#fff" fill-rule="evenodd" d="M24 18 H53 C66 18 74 25 74 36 C74 42 71 46.5 66 49 C73 51.5 78 57 78 65 C78 76 69 83 55 83 H24 Z M37 30 V44 H51 C56 44 60 41.5 60 37 C60 32.5 56 30 51 30 Z M37 55 V71 H53 C59 71 63 68 63 63 C63 58 59 55 53 55 Z"/><path class="spk" d="M84 -2 Q84 14 100 14 Q84 14 84 30 Q84 14 68 14 Q84 14 84 -2 Z" fill="#fff" stroke="#16142B" stroke-width="4" stroke-linejoin="round"/></svg><b>Bida<span class="wk">Works</span></b></div>
+<main>
+
+<!-- DASHBOARD -->
+
+<section class="view" id="v-dash">
+  <div class="top"><h1>Dashboard</h1><button class="btn" data-act="newbrief">+ New brief</button></div>
+  <div class="pipe" id="pipe"></div>
+  <div class="dgrid">
+    <div class="card sec"><div class="sh"><h3>Needs reply</h3><span class="muted" id="nrCount"></span></div><div id="dashReply"></div></div>
+    <div class="card sec"><div class="sh"><h3>Income this month</h3><span class="muted" id="incMonth"></span></div>
+      <div class="kgrid">
+        <div class="kv hl"><small>Closed (Won)</small><b id="incClosed">₱0</b></div>
+        <div class="kv"><small>50% down payments</small><b id="incDown">₱0</b></div>
+        <div class="kv"><small>Care plans (₱800/mo)</small><b id="incCare">₱0</b></div>
+        <div class="kv"><small>Pipeline value</small><b id="dashValue">₱0</b></div>
+      </div>
+      <p class="muted note">Pipeline = estimated quotes of active clients. Care plans assume every Won client signs up.</p>
+    </div>
+  </div>
+  <div class="dgrid" style="margin-top:14px">
+    <div class="card sec"><div class="sh"><h3>Upcoming deadlines</h3><span class="muted" id="dlCount"></span></div><div id="dashDue"></div></div>
+    <div class="card sec"><div class="sh"><h3>Conversion</h3><span class="muted" id="dashSitesTxt"></span></div>
+      <div class="conv"><b class="big" id="convRate">0%</b><p class="muted" id="convSub"></p></div>
+      <h4 class="subh">Top industries asking</h4><div id="topInd"></div>
+    </div>
+  </div>
+  <div class="card sec" style="margin-top:14px"><h3>Latest clients</h3><div id="dashRecent"></div></div>
+</section>
+
+<!-- INBOX -->
+
+<section class="view" id="v-inbox">
+  <div class="top"><h1>Inbox</h1><button class="btn" data-act="newbrief">+ New brief</button></div>
+  <div class="work" id="work">
+    <div class="card col lcol"><div class="ch"><h3>Messages</h3></div><div class="ch" style="padding:10px 14px"><div class="ftabs" id="pageTabs"></div></div><div id="threadList"></div></div>
+    <div class="card col ccol" id="convo"></div>
+    <div class="card col bcol" id="briefPane"></div>
+  </div>
+</section>
+
+<!-- BRIEFS -->
+
+<section class="view" id="v-briefs">
+  <div class="top"><h1>Briefs</h1><button class="btn" data-act="newbrief">+ New brief</button></div>
+  <div class="card"><table class="tbl stack"><thead><tr><th>Client</th><th>Industry</th><th>Style</th><th>Budget</th><th>Deadline</th><th>Status</th></tr></thead><tbody id="briefRows"></tbody></table></div>
+</section>
+
+<!-- FINDER -->
+
+<section class="view" id="v-finder">
+  <div class="top"><h1>Inspiration Finder</h1></div>
+  <div class="card fbox">
+    <div class="from-brief" id="fromBrief"></div>
+    <textarea id="brief" aria-label="Client message" placeholder="Paste your client's message…"></textarea>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px;gap:8px"><button class="gh sm" id="fClear">Clear all</button><button class="btn" id="go">Find</button></div>
+    <div class="det" id="det"></div>
+    <div class="fp-h"><b>Features</b><span id="fpCount"></span><button class="linkb" id="fpNone">Clear</button></div>
+    <div class="fp" id="fp"></div>
+    <button class="linkb" id="fpMore" style="margin-top:10px"></button>
+  </div>
+  <h2 style="font-size:24px;margin:24px 0 0" id="resT">Matches</h2>
+  <div class="res" id="res"></div>
+</section>
+
+<!-- QUOTATIONS -->
+
+<section class="view" id="v-quotes">
+  <div class="top"><h1>Quotations</h1></div>
+  <div class="qgrid">
+    <div class="card sec"><h3>Client quotes</h3><div id="quoteList"></div></div>
+    <div class="card sec">
+      <h3>Price list</h3>
+      <p class="muted" style="margin:-4px 0 12px;font-size:13px">From the Stallion Pricing &amp; Offer Guide. All are starting prices. Items marked <b>estimate</b> are not in the guide.</p>
+      <h4 style="font-size:14px;margin:6px 0 8px">Website tiers</h4><div class="prices" id="pTiers"></div>
+      <h4 style="font-size:14px;margin:16px 0 8px">Add-ons</h4><div class="prices" id="prices"></div>
+      <h4 style="font-size:14px;margin:16px 0 8px">Branding</h4><div class="prices" id="pBrand"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" id="savePrices">Save prices</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- PROPOSALS -->
+<section class="view" id="v-proposals">
+  <div class="top"><h1>Proposals</h1></div>
+  <div class="card sec" style="max-width:640px"><h3>Coming next</h3><p class="muted" style="margin:0">A one-page proposal per client: their brief, the inspiration sites you picked and the quote, ready to send as a link or PDF.</p></div>
+</section>
+
+<!-- PROJECTS -->
+
+<section class="view" id="v-projects">
+  <div class="top"><h1>Projects</h1></div>
+  <div class="board" id="board"></div>
+</section>
+
+<!-- LIBRARY -->
+<section class="view" id="v-library">
+  <div class="top"><h1>Library</h1><span class="muted" id="libS"></span><button class="btn" id="addSite">+ Add site</button></div>
+  <input type="search" id="q" placeholder="Search sites" aria-label="Search library" style="border-radius:99px;background:var(--card);margin-bottom:14px">
+  <div class="res" id="libList" style="margin-top:0"></div>
+  <div style="text-align:center;margin-top:14px"><button class="gh" id="libMore">Show more</button></div>
+</section>
+
+<!-- PAGES -->
+<section class="view" id="v-pages">
+  <div class="top"><h1>Connected Pages</h1><button class="btn" data-act="addpage">+ Add Page</button></div>
+  <div class="card sec" style="margin-bottom:14px"><p style="margin:0" class="muted">Pages are ready here, but messages only flow in once the Meta app is set up and connected. Until then, add client messages with <b>+ New brief</b>.</p></div>
+  <div class="card sec" id="pageList"></div>
+</section>
+
+</main></div></div>
+
+<!-- dialogs -->
+
+<dialog id="dNew"><form id="fNew">
+  <h2>New brief</h2>
+  <p class="muted" style="margin:0">Paste a client's message. BidaWorks summarizes it for you.</p>
+  <label>Client name<input type="text" id="nName" required></label>
+  <label>From Page<select id="nPage"></select></label>
+  <label>Client message<textarea id="nMsg" rows="6" required></textarea></label>
+  <div class="acts"><button type="button" class="gh" data-close>Cancel</button><button class="btn" type="submit">Create brief</button></div>
+</form></dialog>
+
+<dialog id="dEdit"><form id="fEdit">
+  <h2>Edit brief</h2>
+  <label>Business name<input type="text" id="eBiz"></label>
+  <label>Industry<select id="eInd"></select></label>
+  <label>Budget<input type="text" id="eBudget"></label>
+  <label>Deadline<input type="text" id="eDeadline"></label>
+  <label>Contact<input type="text" id="eContact"></label>
+  <label>Location<input type="text" id="eLoc"></label>
+  <label>Notes<textarea id="eNotes" rows="3"></textarea></label>
+  <div class="acts"><button type="button" class="gh" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>
+</form></dialog>
+
+<dialog id="dPush"><form method="dialog" id="fPush">
+  <h2 id="pushT">Push brief?</h2>
+  <p class="muted" style="margin:0">This sends the summary to the Inspiration Finder and picks the matching features for you.</p>
+  <div class="box" id="pushBox"></div>
+  <div class="acts"><button type="button" class="gh" data-close>Cancel</button><button class="btn" type="button" id="pushGo">Push &amp; find matches</button></div>
+</form></dialog>
+
+<dialog id="dPage"><form id="fPage">
+  <h2>Add Page</h2>
+  <p class="muted" style="margin:0">Name the Facebook Page. Connecting it to Meta comes later.</p>
+  <label>Page name<input type="text" id="pgName" required></label>
+  <div class="acts"><button type="button" class="gh" data-close>Cancel</button><button class="btn" type="submit">Add Page</button></div>
+</form></dialog>
+
+<dialog id="dSite"><form id="fSite">
+  <h2 id="sT">Add site</h2>
+  <label>Name<input type="text" id="sName" required></label>
+  <label>Link<input type="url" id="sUrl" required placeholder="https://"></label>
+  <label>Industry<select id="sInd"></select></label>
+  <fieldset style="border:0;padding:0;margin:0"><legend class="muted" style="font-size:13px;font-weight:600;margin-bottom:6px">Style</legend><div class="opts" id="sSty"></div></fieldset>
+  <fieldset style="border:0;padding:0;margin:0"><legend class="muted" style="font-size:13px;font-weight:600;margin-bottom:6px">Features</legend><div class="opts" id="sFeat"></div></fieldset>
+  <div class="acts"><button type="button" class="gh" id="sDel" style="color:#d92d20">Delete</button><button type="button" class="gh" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
