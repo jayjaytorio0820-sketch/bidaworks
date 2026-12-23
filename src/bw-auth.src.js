@@ -1,7 +1,7 @@
 (()=>{
 const SB_URL='https://fuwrgdsshamoostqelnx.supabase.co',SB_KEY='sb_publishable_k-roJuYyTx5nJ9T4lVBBww_lpuKRcSm';
 const DOMAIN='bidaworks.invalid';
-const sb=window.supabase.createClient(SB_URL,SB_KEY);window.bwSupabase=sb;
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true}});window.bwSupabase=sb;
 let resolveDb;const dbReady=new Promise(r=>resolveDb=r);
 window.claude={use:async n=>n==='db'?dbReady:null};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
