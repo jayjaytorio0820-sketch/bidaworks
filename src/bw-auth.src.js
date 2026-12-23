@@ -36,6 +36,8 @@ const css=`#gate{position:fixed;inset:0;z-index:999;background:var(--bg,#f6f5f1)
 .gok{color:var(--ok);font-size:13px}
 #gate .glink{background:none;border:0;color:var(--ink);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:4px 0;align-self:flex-start}
 #gate .btn{width:100%;justify-content:center}
+#gate .gor{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px}#gate .gor::before,#gate .gor::after{content:'';flex:1;height:1px;background:var(--line)}
+#gate .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}#gate .gbtn:hover{background:var(--soft)}
 .bw-team{position:fixed;inset:0;z-index:998;background:rgba(14,12,31,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 .bw-team .tbox{width:100%;max-width:480px;background:var(--card);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
 .bw-team .trow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
@@ -58,8 +60,10 @@ function showLogin(msg=''){
    ${rs?'':`<label>Password<input id="gpass" type="password" autocomplete="${up?'new-password':'current-password'}" aria-describedby="gerr"></label>`}
    <div class="gerr" id="gerr" aria-live="polite">${esc(msg)}</div>
    <button class="btn" type="submit">${rs?'Send reset link':up?'Create account':'Sign in'}</button></form>
+  ${!rs&&!up?`<div class="gor"><span>or</span></div><button class="gbtn" type="button" id="ggoogle"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.5 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4-13.6-9.6l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg><span>Continue with Google</span></button>`:''}
   ${rs?'<button class="glink" data-m="in">Back to sign in</button>':up?'<button class="glink" data-m="in">I already have an account</button>':'<button class="glink" data-m="reset">Forgot password?</button><button class="glink" data-m="up">Create an account with email</button>'}`);
   g.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;showLogin()});
+  const gg=g.querySelector('#ggoogle');if(gg)gg.onclick=async()=>{gg.disabled=true;const er=g.querySelector('#gerr');er.textContent='Opening Google…';const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}});if(error){er.textContent=error.message;gg.disabled=false}};
   g.querySelectorAll('input').forEach(i=>i.oninput=()=>{g.querySelector('#gerr').textContent=''});
   g.querySelector('#gform').onsubmit=async e=>{e.preventDefault();let id=g.querySelector('#gemail').value.trim();const pw=g.querySelector('#gpass')?.value||'',er=g.querySelector('#gerr');
     if(!id){er.textContent=rs||up?'Enter your email.':'Enter your username or email.';return}
