@@ -190,3 +190,5 @@ dialog label{display:grid;gap:6px;font-weight:600;font-size:13px;color:var(--mut
 .teambtn{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 11px;box-shadow:0 2px 0 var(--line);transition:transform .08s,box-shadow .08s}
 #meBtn:hover .teambtn{background:var(--o);border-color:var(--o);color:#fff;box-shadow:0 2px 0 var(--od)}
 #meBtn:active .teambtn{transform:translateY(2px);box-shadow:none}
+#meBtn{flex-wrap:wrap;row-gap:10px}
+#meBtn .teambtn{order:3;flex-basis:100%;justify-content:center;padding:8px 12px;font-size:13px}
