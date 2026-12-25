@@ -122,7 +122,7 @@ function team(){
       <button class="btn sm" type="submit">Create account</button>
       <p class="muted" style="margin:0;font-size:12px">They sign in with the username and temporary password, then choose their own password.</p>
     </fieldset></form>`:''}
-    <button class="btn" data-out style="background:var(--k);box-shadow:none">Sign out</button></div>`;
+    <button class="btn" data-out style="background:#E4572E;color:#fff;box-shadow:0 3px 0 #9E3519;width:100%">Sign out</button></div>`;
     box.querySelector('[data-x]').onclick=close;box.querySelector('[data-out]').onclick=()=>sb.auth.signOut();
     box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(!b.dataset.c){b.dataset.c=1;b.textContent='Tap again to remove';return}b.disabled=true;b.textContent='Removing…';try{if(b.dataset.ua)await callTeam({action:'remove',username:uname(b.dataset.rm)});else{const{error}=await sb.from('inspo_members').delete().eq('email',b.dataset.rm);if(error)throw error}note='';paint()}catch(e){note=`<div class="gerr">${esc(e.message)}</div>`;paint()}});
     box.querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{const pw=genPw();if(!b.dataset.c){b.dataset.c=1;b.textContent='Tap again to reset';return}b.disabled=true;b.textContent='Resetting…';try{await callTeam({action:'reset',username:b.dataset.reset,password:pw});note=`<div class="cred">New temporary password for <b>${esc(b.dataset.reset)}</b>: <b>${esc(pw)}</b><br><span class="muted" style="font-size:12px">Send it to them privately. They'll choose a new one when they sign in.</span></div>`;paint()}catch(e){note=`<div class="gerr">${esc(e.message)}</div>`;paint()}});
