@@ -51,7 +51,7 @@ const st=document.createElement('style');st.textContent=css;document.head.append
 
 /* ---------- gate ---------- */
 let mode='in',started=false,me=null,recovering=false;
-function gate(html){let g=document.getElementById('gate');if(!g){g=document.createElement('div');g.id='gate';document.body.appendChild(g)}g.innerHTML=`<div class="gbox"><div class="glogo">${BADGE}<div><b>Bida<span>Works</span></b><small>by jaydevs</small></div></div>${html}</div>`;return g}
+function gate(html){let g=document.getElementById('gate');if(!g){g=document.createElement('div');g.id='gate';document.body.appendChild(g)}g.innerHTML=`<div class="gbox"><div class="glogo">${BADGE}<div><b>TORO<span style="font-weight:300">CREST</span></b><small>STUDIO</small></div></div>${html}</div>`;return g}
 function showLogin(msg=''){
   const up=mode==='up',rs=mode==='reset';
   const g=gate(`<h1>${rs?'Reset password':up?'Create account':'Sign in'}</h1><p>${rs?'For email accounts. We will email you a link to set a new password. Teammates with a username: ask your admin.':up?'Use the email your admin added to the team.':'Sign in with your username or email.'}</p>
@@ -82,7 +82,7 @@ function showNewPassword(first){const g=gate(`<h1>${first?'Choose your password'
     if(pw.length<8){er.textContent='Password must be at least 8 characters.';return}
     if(pw!==pw2){er.textContent='The two passwords don’t match.';return}
     er.textContent='Saving…';const{error}=await sb.auth.updateUser({password:pw,data:{must_change:false}});if(error){er.textContent=error.message;return}recovering=false;check()}}
-function noAccess(email){const g=gate(`<h1>No access yet</h1><p>You're signed in as <b>${esc(uname(email))}</b>, but this account isn't on the BidaWorks team. Ask your admin to add you.</p><button class="btn" id="gout">Sign out</button>`);g.querySelector('#gout').onclick=()=>sb.auth.signOut()}
+function noAccess(email){const g=gate(`<h1>No access yet</h1><p>You're signed in as <b>${esc(uname(email))}</b>, but this account isn't on the Torocrest team. Ask your admin to add you.</p><button class="btn" id="gout">Sign out</button>`);g.querySelector('#gout').onclick=()=>sb.auth.signOut()}
 
 async function check(){
   const{data:{session}}=await sb.auth.getSession();
