@@ -298,11 +298,12 @@ function renderInbox(){
   $('threadList').innerHTML=!loaded.threads?'<p class="empty">Loading…</p>':list.length?list.map(t=>{const last=(t.messages||[]).slice(-1)[0],p=pageOf(t.page);return `<button class="th${t.id===cur?' on':''}" data-th="${esc(t.id)}"><div class="av" style="background:${colorOf(t.name)}">${esc(initials(t.name))}<s style="background:${hex(p.color)}">${esc(initials(p.name)[0])}</s></div><div class="t"><div class="r"><b>${esc(t.name)}</b><em>${ago(t.updatedAt)}</em></div><p>${esc(last?last.text:'')}</p><span class="tag t-${t.status||'new'}">${SN[t.status||'new']}</span></div></button>`}).join(''):'<p class="empty">No messages here yet.</p>';
   const th=threads.find(t=>t.id===cur);
   if(!th){$('convo').innerHTML='<p class="empty">Pick a client on the left.</p>';$('briefPane').innerHTML='';return}
+  fixName(th);
   const p=pageOf(th.page);
   $('convo').innerHTML=`<div class="ch"><button class="gh sm back" id="backBtn">← Back</button><div class="who" style="flex:1"><div class="av" style="background:${colorOf(th.name)};width:38px;height:38px;font-size:12px">${esc(initials(th.name))}</div><div><h3>${esc(th.name)}</h3><div class="from">via ${esc(p.name)}${pages.some(x=>x.id===th.page)?' · Messenger':''}</div></div></div></div>
     <div class="chat" id="chat">${(th.messages||[]).map(m=>`<div class="bb${m.from==='me'?' me':''}">${esc(m.text)}</div>`).join('')}</div>
-    <form class="reply" id="replyF"><input type="text" id="replyIn" placeholder="Add a note or your reply…" aria-label="Reply"><button class="btn sm" type="submit">Add</button></form>
-    <p class="muted" style="font-size:12px;margin:-8px 18px 14px">Replies are saved here. Sending to Messenger starts once the Page is connected.</p>`;
+    <form class="reply" id="replyF"><input type="text" id="replyIn" placeholder="Add a note or your reply…" aria-label="Reply"><button class="btn sm" type="submit">${th.source==='fb'&&th.psid?'Send':'Add'}</button></form>
+    <p class="muted" style="font-size:12px;margin:-8px 18px 14px">${th.source==='fb'&&th.psid?'Replies go straight to the client on Messenger. You can reply up to 24 hours after their last message.':'Notes are saved here only.'}</p>`;
   const ch=$('chat');ch.scrollTop=ch.scrollHeight;
   renderBrief(th);
 }
@@ -357,7 +358,12 @@ $('work').addEventListener('click',e=>{
     const id=cur;cur=null;$('work').classList.remove('detail');db?.doc('threads/'+id).delete().then(()=>toast('Deleted')).catch(()=>toast('Delete failed'))}
 });
 $('work').addEventListener('change',e=>{const th=threads.find(t=>t.id===cur);if(!th)return;if(e.target.id==='stSel')save(th,{status:e.target.value});if(e.target.id==='brSel')save(th,{brief:{...(th.brief||{}),branding:e.target.value}})});
-$('work').addEventListener('submit',e=>{if(e.target.id!=='replyF')return;e.preventDefault();const v=$('replyIn').value.trim(),th=threads.find(t=>t.id===cur);if(!v||!th)return;save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now()}]});$('replyIn').value=''});
+async function fbCall(body){const sb=window.bwSupabase;if(!sb)throw new Error('Please sign in first.');const{data,error}=await sb.functions.invoke('fb-send',{body});if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}if(data&&data.error)throw new Error(data.error);return data}
+const nameTried=new Set();
+function fixName(th){if(!th||th.source!=='fb'||!th.psid||th.name!=='Messenger user'||nameTried.has(th.id))return;nameTried.add(th.id);fbCall({threadId:th.id,action:'profile'}).catch(()=>{})}
+$('work').addEventListener('submit',async e=>{if(e.target.id!=='replyF')return;e.preventDefault();const v=$('replyIn').value.trim(),th=threads.find(t=>t.id===cur);if(!v||!th)return;
+ if(th.source==='fb'&&th.psid){const b=e.target.querySelector('button');b.disabled=true;b.textContent='Sending…';try{await fbCall({threadId:th.id,text:v});$('replyIn').value='';toast('Sent to Messenger ✓')}catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Send'}return}
+ save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now()}]});$('replyIn').value=''});
 
 /* ---------- write helpers ---------- */
 async function save(th,patch){
