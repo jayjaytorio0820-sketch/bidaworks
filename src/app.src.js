@@ -365,6 +365,14 @@ $('work').addEventListener('submit',async e=>{if(e.target.id!=='replyF')return;e
  if(th.source==='fb'&&th.psid){const b=e.target.querySelector('button');b.disabled=true;b.textContent='Sending…';try{await fbCall({threadId:th.id,text:v});$('replyIn').value='';toast('Sent to Messenger ✓')}catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Send'}return}
  save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now()}]});$('replyIn').value=''});
 
+/* ---------- auto-reply mode ---------- */
+let arMode=null;
+const AR_NOTE={gemini:'Gemini bot answers new Messenger chats. Turn OFF Instant reply and FAQs in Meta Business Suite so clients don\'t get two replies.',meta:'Gemini bot is off. Turn ON your automations in Meta Business Suite (Instant reply, FAQs).',off:'No auto-replies. Turn off Meta Business Suite automations too if you want the team to answer everything.'};
+function renderAR(){document.querySelectorAll('#arSeg [data-ar]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ar===arMode)));const m=$('arMeta');if(m)m.style.display=arMode&&arMode!=='gemini'?'':'none';const n=$('arNote');if(n)n.textContent=arMode?AR_NOTE[arMode]:''}
+document.addEventListener('click',async e=>{const b=e.target.closest('#arSeg [data-ar]');if(!b||!db)return;const mode=b.dataset.ar;if(mode===arMode)return;const prev=arMode;arMode=mode;renderAR();
+ try{await db.doc('settings/autoreply').set({mode,enabled:mode==='gemini',updatedAt:Date.now()});toast(mode==='gemini'?'Gemini bot is ON':mode==='meta'?'Gemini bot is OFF · turn on Meta automations':'Auto-reply is OFF')}catch(err){arMode=prev;renderAR();toast('Save failed')}});
+function loadAR(){if(!db)return;db.doc('settings/autoreply').get().then(s=>{const d=s&&s.exists?s.data():null;arMode=d?(d.mode||(d.enabled===false?'off':'gemini')):'gemini';renderAR()}).catch(()=>{})}
+
 /* ---------- write helpers ---------- */
 async function save(th,patch){
   if(!db){toast('Can\'t save here');return}
@@ -520,6 +528,7 @@ const rerender=()=>{renderNav();renderView()};
   db.collection('sites').onSnapshot(s=>{sites=s.docs.map(d=>({id:d.id,...d.data()}));loaded.sites=true;done();if(view!=='quotes')rerender();else renderNav()},()=>{loaded.sites=true;rerender()});
   db.collection('threads').onSnapshot(s=>{threads=s.docs.map(d=>({id:d.id,...d.data()}));loaded.threads=true;done();rerender()},()=>{loaded.threads=true;rerender()});
   db.collection('pages').onSnapshot(s=>{pages=s.docs.map(d=>({id:d.id,...d.data()}));rerender()},()=>{});
+  loadAR();
   db.doc('settings/pricing2').get().then(s=>{if(s&&s.exists){const d=s.data();prices={tiers:{...DEF_PRICING.tiers,...d.tiers},addons:{...DEF_PRICING.addons,...d.addons},branding:{...DEF_PRICING.branding,...d.branding}};rerender()}}).catch(()=>{});
 })();
 const hot=window.claude?.hot;

@@ -61,7 +61,8 @@
 <!-- INBOX -->
 
 <section class="view" id="v-inbox">
-  <div class="top"><h1>Inbox</h1><button class="btn" data-act="newbrief">+ New brief</button></div>
+  <div class="top"><h1>Inbox</h1><div style="margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="muted" style="font-size:12px">Auto-reply</span><div class="ftabs" id="arSeg" role="group" aria-label="Auto-reply mode"><button type="button" data-ar="gemini" aria-pressed="false">🤖 Gemini bot</button><button type="button" data-ar="meta" aria-pressed="false">📘 Meta automation</button><button type="button" data-ar="off" aria-pressed="false">Off</button></div><a id="arMeta" href="https://business.facebook.com/latest/inbox/automations" target="_blank" rel="noopener" style="display:none;font-size:12px">Open Meta automations ↗</a></div><button class="btn" data-act="newbrief">+ New brief</button></div>
+  <p class="muted" id="arNote" style="font-size:12px;margin:-10px 0 14px"></p>
   <div class="work" id="work">
     <div class="card col lcol"><div class="ch"><h3>Messages</h3></div><div class="ch" style="padding:10px 14px"><div class="ftabs" id="pageTabs"></div></div><div id="threadList"></div></div>
     <div class="card col ccol" id="convo"></div>
@@ -188,6 +189,6 @@
 </form></dialog>
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=bot1"></script>
+<script src="app.js?v=ar1"></script>
 </body>
 </html>
