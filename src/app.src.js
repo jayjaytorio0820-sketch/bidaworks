@@ -302,8 +302,8 @@ function renderInbox(){
   const p=pageOf(th.page);
   $('convo').innerHTML=`<div class="ch"><button class="gh sm back" id="backBtn">← Back</button><div class="who" style="flex:1"><div class="av" style="background:${colorOf(th.name)};width:38px;height:38px;font-size:12px">${esc(initials(th.name))}</div><div><h3>${esc(th.name)}</h3><div class="from">via ${esc(p.name)}${pages.some(x=>x.id===th.page)?' · Messenger':''}</div></div></div></div>
     <div class="chat" id="chat">${(th.messages||[]).map(m=>`<div class="bb${m.from==='me'?' me':''}">${m.bot?'<small style="display:block;opacity:.6;font-size:11px;margin-bottom:2px">🤖 Auto-reply</small>':''}${esc(m.text)}</div>`).join('')}</div>
-    <form class="reply" id="replyF"><input type="text" id="replyIn" placeholder="Add a note or your reply…" aria-label="Reply"><button class="btn sm" type="submit">${th.source==='fb'&&th.psid?'Send':'Add'}</button></form>
-    <p class="muted" style="font-size:12px;margin:-8px 18px 14px">${th.source==='fb'&&th.psid?'Replies go straight to the client on Messenger. You can reply up to 24 hours after their last message.':'Notes are saved here only.'}</p>`;
+    <form class="reply" id="replyF"><input type="text" id="replyIn" placeholder="Add a note or your reply…" aria-label="Reply"><button class="btn sm" type="submit">${(th.source==='fb'&&th.psid)||th.source==='web'?'Send':'Add'}</button></form>
+    <p class="muted" style="font-size:12px;margin:-8px 18px 14px">${th.source==='fb'&&th.psid?'Replies go straight to the client on Messenger. You can reply up to 24 hours after their last message.':th.source==='web'?'Replies show up in the client\'s website chat (they see it while the chat page is open or when they come back).':'Notes are saved here only.'}</p>`;
   const ch=$('chat');ch.scrollTop=ch.scrollHeight;
   renderBrief(th);
 }
@@ -363,7 +363,7 @@ const nameTried=new Set();
 function fixName(th){if(!th||th.source!=='fb'||!th.psid||th.name!=='Messenger user'||nameTried.has(th.id))return;nameTried.add(th.id);fbCall({threadId:th.id,action:'profile'}).catch(()=>{})}
 $('work').addEventListener('submit',async e=>{if(e.target.id!=='replyF')return;e.preventDefault();const v=$('replyIn').value.trim(),th=threads.find(t=>t.id===cur);if(!v||!th)return;
  if(th.source==='fb'&&th.psid){const b=e.target.querySelector('button');b.disabled=true;b.textContent='Sending…';try{await fbCall({threadId:th.id,text:v});$('replyIn').value='';toast('Sent to Messenger ✓')}catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Send'}return}
- save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now()}]});$('replyIn').value=''});
+ save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now(),...(th.source==='web'?{via:'web'}:{})}],...(th.source==='web'?{humanAt:Date.now(),needsHuman:false}:{})});$('replyIn').value='';if(th.source==='web')toast('Sent to website chat ✓')});
 
 /* ---------- auto-reply mode ---------- */
 let arMode=null;
