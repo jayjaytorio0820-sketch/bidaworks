@@ -39,7 +39,7 @@ header svg{width:44px;height:44px;flex:none}
 .chips button{background:var(--soft);border:1px solid var(--line);color:var(--text);border-radius:99px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
 .chips button:hover{border-color:var(--gold)}
 form{display:flex;gap:10px;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(11,16,32,.85)}
-textarea{flex:1;resize:none;max-height:120px;min-height:46px;background:var(--soft);border:1px solid var(--line);border-radius:22px;color:var(--text);font:inherit;padding:12px 16px;outline:none}
+textarea{flex:1;resize:none;overflow:hidden;max-height:120px;min-height:46px;background:var(--soft);border:1px solid var(--line);border-radius:22px;color:var(--text);font:inherit;padding:12px 16px;outline:none}
 textarea:focus{border-color:var(--gold)}
 form button{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--ember));color:#1b0f06;cursor:pointer;display:grid;place-items:center}
 form button:disabled{opacity:.5;cursor:default}
@@ -112,7 +112,7 @@ form button:disabled{opacity:.5;cursor:default}
       if((j.messages||[]).length) chips.style.display = "none";
     }).catch(function(){});
   }
-  function grow(){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,120)+"px"}
+  function grow(){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,120)+"px";t.style.overflowY=t.scrollHeight>120?"auto":"hidden"}
 
   f.addEventListener("submit",function(e){e.preventDefault();send(t.value)});
   t.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send(t.value)}});
