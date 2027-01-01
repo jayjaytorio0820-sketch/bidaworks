@@ -300,7 +300,7 @@ function renderInbox(){
   if(!th){$('convo').innerHTML='<p class="empty">Pick a client on the left.</p>';$('briefPane').innerHTML='';return}
   fixName(th);
   const p=pageOf(th.page);
-  $('convo').innerHTML=`<div class="ch"><button class="gh sm back" id="backBtn">← Back</button><div class="who" style="flex:1"><div class="av" style="background:${colorOf(th.name)};width:38px;height:38px;font-size:12px">${esc(initials(th.name))}</div><div><h3>${esc(th.name)}</h3><div class="from">via ${esc(p.name)}${pages.some(x=>x.id===th.page)?' · Messenger':''}</div></div></div></div>
+  $('convo').innerHTML=`<div class="ch"><button class="gh sm back" id="backBtn">← Back</button><div class="who" style="flex:1"><div class="av" style="background:${colorOf(th.name)};width:38px;height:38px;font-size:12px">${esc(initials(th.name))}</div><div><h3>${esc(th.name)}</h3><div class="from">via ${esc(p.name)}${th.source==='web'?' · Website chat':pages.some(x=>x.id===th.page)?' · Messenger':''}</div></div></div><button class="gh sm" id="delTh" title="Delete conversation" style="color:#ff8a7a;border-color:rgba(255,138,122,.4)">🗑 Delete</button></div>
     <div class="chat" id="chat">${(th.messages||[]).map(m=>`<div class="bb${m.from==='me'?' me':''}">${m.bot?'<small style="display:block;opacity:.6;font-size:11px;margin-bottom:2px">🤖 Auto-reply</small>':''}${esc(m.text)}</div>`).join('')}</div>
     <form class="reply" id="replyF"><input type="text" id="replyIn" placeholder="Add a note or your reply…" aria-label="Reply"><button class="btn sm" type="submit">${(th.source==='fb'&&th.psid)||th.source==='web'?'Send':'Add'}</button></form>
     <p class="muted" style="font-size:12px;margin:-8px 18px 14px">${th.source==='fb'&&th.psid?'Replies go straight to the client on Messenger. You can reply up to 24 hours after their last message.':th.source==='web'?'Replies show up in the client\'s website chat (they see it while the chat page is open or when they come back).':'Notes are saved here only.'}</p>`;
@@ -352,6 +352,10 @@ $('threadList').addEventListener('click',e=>{const b=e.target.closest('[data-th]
 $('pageTabs').addEventListener('click',e=>{const b=e.target.closest('[data-pf]');if(b){pageFilter=b.dataset.pf;renderInbox()}});
 $('work').addEventListener('click',e=>{
   if(e.target.id==='backBtn'){$('work').classList.remove('detail');return}
+  if(e.target.closest('#delTh')){const th=threads.find(t=>t.id===cur);if(!th||!db)return;
+    const note=th.source==='web'?'It will also disappear from the client\'s website chat.':th.source==='fb'?'This only removes it from Torocrest. The Messenger conversation on Facebook is not deleted.':'';
+    if(!confirm('Delete the conversation with '+th.name+'? This can\'t be undone. '+note))return;
+    db.doc('threads/'+th.id).delete().then(()=>{cur=null;$('work').classList.remove('detail');toast('Conversation deleted');rerender()}).catch(()=>toast('Delete failed'));return}
   if(e.target.id==='editB')openEdit();
   if(e.target.id==='pushB')openPush();
   if(e.target.id==='delT'){const b=e.target;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected){b.dataset.c='';b.textContent='Delete conversation'}},3000);return}

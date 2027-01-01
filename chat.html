@@ -132,6 +132,10 @@ textarea:focus{border-color:var(--gold)}
   function poll(){
     if(document.hidden||busy) return;
     call({action:"poll",chatId:chatId,key:key,since:last}).then(function(j){
+      if(j.exists===false && last>=1){ // the team deleted this conversation: start fresh
+        ["tc_chat_id","tc_chat_key","tc_chat_name","tc_chat_contact"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
+        location.reload(); return;
+      }
       (j.messages||[]).forEach(function(m){ add(m) });
       if((j.messages||[]).length) chips.style.display = "none";
     }).catch(function(){});
