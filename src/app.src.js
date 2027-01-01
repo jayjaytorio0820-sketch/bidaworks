@@ -226,7 +226,7 @@ const pageOf=id=>pages.find(p=>p.id===id)||{name:'Manual',color:'#888'};
 const sw=s=>{const [bg,,ac]=(s.colors||[]).map(hex);return `<div class="sw" style="background:${bg}"><i style="background:${ac}"></i></div>`};
 
 /* ---------- nav ---------- */
-const NAV=[['dash','Dashboard'],['inbox','Inbox'],['briefs','Briefs'],['finder','Inspiration Finder'],['quotes','Quotations'],['proposals','Proposals'],['projects','Projects'],['stories','Stories'],['library','Library'],['pages','Connected Pages']];
+const NAV=[['dash','Dashboard'],['inbox','Inbox'],['briefs','Briefs'],['finder','Inspiration Finder'],['quotes','Quotations'],['proposals','Proposals'],['projects','Projects'],['stories','Stories'],['works','Sample Works'],['library','Library'],['pages','Connected Pages']];
 function renderNav(){
   const n=threads.filter(t=>(t.status||'new')==='new').length;
   $('navs').innerHTML=NAV.map(([k,l])=>`<button class="nav${view===k?' on':''}" data-go="${k}"><span class="d"></span>${l}${k==='inbox'&&n?`<em>${n}</em>`:''}</button>`).join('');
@@ -381,6 +381,41 @@ function fixName(th){if(!th||th.source!=='fb'||!th.psid||th.name!=='Messenger us
 $('work').addEventListener('submit',async e=>{if(e.target.id!=='replyF')return;e.preventDefault();const v=$('replyIn').value.trim(),th=threads.find(t=>t.id===cur);if(!v||!th)return;
  if(th.source==='fb'&&th.psid){const b=e.target.querySelector('button');b.disabled=true;b.textContent='Sending…';try{await fbCall({threadId:th.id,text:v});$('replyIn').value='';toast('Sent to Messenger ✓')}catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Send'}return}
  save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now(),...(th.source==='web'?{via:'web'}:{})}],...(th.source==='web'?{humanAt:Date.now(),needsHuman:false}:{})});$('replyIn').value='';if(th.source==='web')toast('Sent to website chat ✓')});
+
+/* ---------- sample works ---------- */
+let works=[],wkSel=new Set(),wkEdit=null;
+function copyText(t){const done=()=>toast('Copied ✓');try{if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,()=>fb());return}}catch(_){}fb();
+  function fb(){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(_){toast('Copy failed')}ta.remove()}}
+function renderWorks(){const L=$('wkList');if(!L)return;const rows=[...works].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  $('wkCopyAll').textContent=wkSel.size?`Copy message (${wkSel.size} selected)`:'Copy message for client';
+  L.innerHTML=rows.length?rows.map(w=>{let host='';try{host=new URL(w.url).host.replace(/^www\./,'')}catch(_){host=w.url}
+    return `<article class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:flex-start;gap:10px"><input type="checkbox" data-wksel="${esc(w.id)}" ${wkSel.has(w.id)?'checked':''} aria-label="Select ${esc(w.name)}" style="margin-top:4px;width:18px;height:18px;flex:none">
+      <div style="flex:1;min-width:0"><b style="font-size:16px">${esc(w.name)}</b>${w.ind?`<div class="muted" style="font-size:12px;margin-top:2px">${esc(w.ind)}</div>`:''}</div>
+      ${w.pkg?`<span class="tag t-quoted" style="flex:none">${esc(w.pkg)}</span>`:''}</div>
+    ${w.desc?`<p style="margin:0;font-size:13px;line-height:1.5">${esc(w.desc)}</p>`:''}
+    <a href="${esc(w.url)}" target="_blank" rel="noopener" style="font-size:13px;word-break:break-all">${esc(host)} ↗</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button class="btn sm" data-wkcopy="${esc(w.id)}">Copy link</button><button class="gh sm" data-wkedit="${esc(w.id)}">Edit</button><button class="gh sm" data-wkdel="${esc(w.id)}" style="color:#d92d20">Delete</button></div></article>`}).join('')
+    :'<p class="empty">No sample works yet. Tap + Add project to save your first one.</p>'}
+function wkMessage(list){return 'Hi! 😊 Here are some websites we built at Torocrest Studio:\n\n'+list.map(w=>`• ${w.name}${w.ind?' ('+w.ind+')':''}${w.desc?' – '+w.desc:''}\n${w.url}`).join('\n\n')+'\n\nPremium websites from ₱999 · Free 15-min consultation. Which style do you like best?'}
+function wkOpenForm(w){wkEdit=w?w.id:null;$('wkForm').style.display='';$('wkFormTitle').textContent=w?'Edit project':'Add project';
+  $('wkName').value=w?.name||'';$('wkUrl').value=w?.url||'';$('wkInd').value=w?.ind||'';$('wkPkg').value=w?.pkg||'';$('wkDesc').value=w?.desc||'';$('wkName').focus()}
+document.addEventListener('click',e=>{
+  const t=e.target;if(!t.closest)return;
+  if(t.id==='wkAddBtn'){wkOpenForm(null);return}
+  if(t.id==='wkCancel'){$('wkForm').style.display='none';wkEdit=null;return}
+  if(t.id==='wkCopyAll'){const list=works.filter(w=>!wkSel.size||wkSel.has(w.id));if(!list.length){toast('Add a project first');return}copyText(wkMessage(list));return}
+  const c=t.closest('[data-wkcopy]');if(c){const w=works.find(x=>x.id===c.dataset.wkcopy);if(w)copyText(w.url);return}
+  const ed=t.closest('[data-wkedit]');if(ed){const w=works.find(x=>x.id===ed.dataset.wkedit);if(w)wkOpenForm(w);return}
+  const d=t.closest('[data-wkdel]');if(d){const w=works.find(x=>x.id===d.dataset.wkdel);if(!w||!confirm('Delete '+w.name+' from Sample Works?'))return;db.doc('works/'+w.id).delete().then(()=>{wkSel.delete(w.id);toast('Deleted')});return}
+});
+document.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.wksel;if(!id)return;e.target.checked?wkSel.add(id):wkSel.delete(id);$('wkCopyAll').textContent=wkSel.size?`Copy message (${wkSel.size} selected)`:'Copy message for client'});
+document.addEventListener('submit',e=>{if(e.target.id!=='wkForm')return;e.preventDefault();if(!db)return;
+  let url=$('wkUrl').value.trim();if(url&&!/^https?:\/\//i.test(url))url='https://'+url;
+  const data={name:$('wkName').value.trim(),url,ind:$('wkInd').value.trim(),pkg:$('wkPkg').value.trim(),desc:$('wkDesc').value.trim()};
+  if(!data.name||!data.url){toast('Name and link are required');return}
+  const id=wkEdit||('w_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),old=works.find(w=>w.id===id);
+  db.doc('works/'+id).set({...(old||{}),...data,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()}).then(()=>{$('wkForm').style.display='none';wkEdit=null;toast('Project saved ✓')}).catch(()=>toast('Save failed'))});
 
 /* ---------- facebook stories ---------- */
 let stories=[],stImg=null,stThumb=null;
@@ -580,7 +615,7 @@ $('pageList').addEventListener('click',async e=>{
 /* ---------- render + data ---------- */
 function renderView(){
   if(view==='dash')renderDash();else if(view==='inbox')renderInbox();else if(view==='briefs')renderBriefs();else if(view==='finder'){renderPicker();renderRes()}
-  else if(view==='quotes')renderQuotes();else if(view==='projects')renderBoard();else if(view==='library')renderLib();else if(view==='pages')renderPages();else if(view==='stories')renderStories();
+  else if(view==='quotes')renderQuotes();else if(view==='projects')renderBoard();else if(view==='library')renderLib();else if(view==='pages')renderPages();else if(view==='stories')renderStories();else if(view==='works')renderWorks();
 }
 const rerender=()=>{renderNav();renderView()};
 (async()=>{
@@ -590,6 +625,7 @@ const rerender=()=>{renderNav();renderView()};
   const done=()=>{if(loaded.sites&&loaded.threads)clearTimeout(timer)};
   db.collection('sites').onSnapshot(s=>{sites=s.docs.map(d=>({id:d.id,...d.data()}));loaded.sites=true;done();if(view!=='quotes')rerender();else renderNav()},()=>{loaded.sites=true;rerender()});
   db.collection('threads').onSnapshot(s=>{threads=s.docs.map(d=>({id:d.id,...d.data()}));notifyNew();loaded.threads=true;done();rerender()},()=>{loaded.threads=true;rerender()});
+  db.collection('works').onSnapshot(s=>{works=s.docs.map(d=>({id:d.id,...d.data()}));if(view==='works')renderWorks()},()=>{});
   db.collection('stories').onSnapshot(s=>{stories=s.docs.map(d=>({id:d.id,...d.data()}));if(view==='stories')renderStories()},()=>{});
   db.collection('pages').onSnapshot(s=>{pages=s.docs.map(d=>({id:d.id,...d.data()}));rerender()},()=>{});
   loadAR();renderAlertBtn();
