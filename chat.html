@@ -38,11 +38,11 @@ header svg{width:44px;height:44px;flex:none}
 .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 10px}
 .chips button{background:var(--soft);border:1px solid var(--line);color:var(--text);border-radius:99px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
 .chips button:hover{border-color:var(--gold)}
-form{display:flex;gap:10px;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(11,16,32,.85)}
+#f{display:flex;gap:10px;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(11,16,32,.85)}
 textarea{flex:1;resize:none;overflow:hidden;max-height:120px;min-height:46px;background:var(--soft);border:1px solid var(--line);border-radius:22px;color:var(--text);font:inherit;padding:12px 16px;outline:none}
 textarea:focus{border-color:var(--gold)}
-form button{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--ember));color:#1b0f06;cursor:pointer;display:grid;place-items:center}
-form button:disabled{opacity:.5;cursor:default}
+#f button{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--ember));color:#1b0f06;cursor:pointer;display:grid;place-items:center}
+#f button:disabled{opacity:.5;cursor:default}
 .foot{text-align:center;font-size:11px;color:var(--mute);padding:0 16px 8px}
 .foot a{color:var(--mute)}
 .err{align-self:center;color:#ffb4a3;font-size:12px}
@@ -52,7 +52,7 @@ form button:disabled{opacity:.5;cursor:default}
 .intro input{background:var(--soft);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;padding:11px 14px;outline:none}
 .intro input:focus{border-color:var(--gold)}
 .intro button{justify-self:start;background:linear-gradient(135deg,var(--gold),var(--ember));color:#1b0f06;border:0;border-radius:99px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer}
-.locked .chips,.locked form{opacity:.4;pointer-events:none}
+.locked .chips,.locked #f{opacity:.4;pointer-events:none}
 @media (max-width:520px){.price{display:none}.m{max-width:88%}}
 </style>
 </head>
