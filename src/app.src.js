@@ -226,7 +226,7 @@ const pageOf=id=>pages.find(p=>p.id===id)||{name:'Manual',color:'#888'};
 const sw=s=>{const [bg,,ac]=(s.colors||[]).map(hex);return `<div class="sw" style="background:${bg}"><i style="background:${ac}"></i></div>`};
 
 /* ---------- nav ---------- */
-const NAV=[['dash','Dashboard'],['inbox','Inbox'],['briefs','Briefs'],['finder','Inspiration Finder'],['quotes','Quotations'],['proposals','Proposals'],['projects','Projects'],['library','Library'],['pages','Connected Pages']];
+const NAV=[['dash','Dashboard'],['inbox','Inbox'],['briefs','Briefs'],['finder','Inspiration Finder'],['quotes','Quotations'],['proposals','Proposals'],['projects','Projects'],['stories','Stories'],['library','Library'],['pages','Connected Pages']];
 function renderNav(){
   const n=threads.filter(t=>(t.status||'new')==='new').length;
   $('navs').innerHTML=NAV.map(([k,l])=>`<button class="nav${view===k?' on':''}" data-go="${k}"><span class="d"></span>${l}${k==='inbox'&&n?`<em>${n}</em>`:''}</button>`).join('');
@@ -381,6 +381,35 @@ function fixName(th){if(!th||th.source!=='fb'||!th.psid||th.name!=='Messenger us
 $('work').addEventListener('submit',async e=>{if(e.target.id!=='replyF')return;e.preventDefault();const v=$('replyIn').value.trim(),th=threads.find(t=>t.id===cur);if(!v||!th)return;
  if(th.source==='fb'&&th.psid){const b=e.target.querySelector('button');b.disabled=true;b.textContent='Sending…';try{await fbCall({threadId:th.id,text:v});$('replyIn').value='';toast('Sent to Messenger ✓')}catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Send'}return}
  save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now(),...(th.source==='web'?{via:'web'}:{})}],...(th.source==='web'?{humanAt:Date.now(),needsHuman:false}:{})});$('replyIn').value='';if(th.source==='web')toast('Sent to website chat ✓')});
+
+/* ---------- facebook stories ---------- */
+let stories=[],stImg=null,stThumb=null;
+function fitCanvas(img,w,h,q){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#0B1020';x.fillRect(0,0,w,h);
+  const r=img.width/img.height,R=w/h;
+  // blurred cover background, then the whole image on top
+  const cw=r>R?h*r:w,ch=r>R?h:w/r;x.filter='blur(28px) brightness(.55)';x.drawImage(img,(w-cw)/2,(h-ch)/2,cw,ch);x.filter='none';
+  const fw=r>R?w:h*r,fh=r>R?w/r:h;x.drawImage(img,(w-fw)/2,(h-fh)/2,fw,fh);return c.toDataURL('image/jpeg',q)}
+function stReady(){$('stPost').disabled=!stImg;$('stSched').disabled=!stImg}
+document.addEventListener('change',e=>{if(e.target.id!=='stFile')return;const f=e.target.files&&e.target.files[0];if(!f)return;
+  if(!/^image\/(jpeg|png)$/.test(f.type)){toast('Use a JPEG or PNG image');return}
+  const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{stImg=fitCanvas(img,1080,1920,.88);stThumb=fitCanvas(img,270,480,.7);URL.revokeObjectURL(u);
+    $('stDrop').innerHTML=`<img src="${stThumb}" alt="Story preview" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`;stReady()};img.onerror=()=>toast('Could not read that image');img.src=u});
+async function storyCall(body){const sb=window.bwSupabase;if(!sb)throw new Error('Please sign in first.');const{data,error}=await sb.functions.invoke('fb-story',{body});if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}if(data&&data.error)throw new Error(data.error);return data}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('#stPost,#stSched,[data-stdel]');if(!b)return;
+  if(b.dataset.stdel){if(!confirm('Remove this story from the list? (It does not delete a story that is already on Facebook.)'))return;db.doc('stories/'+b.dataset.stdel).delete().then(()=>toast('Removed'));return}
+  if(!stImg)return;const sched=b.id==='stSched';let at=0;
+  if(sched){const v=$('stAt').value;at=v?new Date(v).getTime():0;if(!at||at<Date.now()){toast('Pick a future date and time');return}}
+  if(!sched&&!confirm('Post this story to the Torocrest Facebook page now?'))return;
+  b.disabled=true;const t0=b.textContent;b.textContent=sched?'Scheduling…':'Posting…';
+  try{await storyCall({action:sched?'schedule':'post',image:stImg,thumb:stThumb,at});toast(sched?'Story scheduled ✓':'Story posted to Facebook ✓');stImg=stThumb=null;$('stFile').value='';$('stDrop').textContent='Tap to choose an image'}
+  catch(err){toast(err.message)}finally{b.textContent=t0;stReady()}});
+function renderStories(){const L=$('stList');if(!L)return;const fmt=x=>new Date(x).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const rows=[...stories].sort((a,b)=>(b.at||0)-(a.at||0));
+  const tag={scheduled:['Scheduled','t-quoted'],posting:['Posting…','t-brief'],posted:['Posted','t-won'],failed:['Failed','t-lost']};
+  $('stCount').textContent=rows.filter(r=>r.status==='scheduled').length?rows.filter(r=>r.status==='scheduled').length+' scheduled':'';
+  L.innerHTML=rows.length?rows.map(r=>{const [lab,cls]=tag[r.status]||[r.status,'t-new'];return `<div class="row" style="align-items:center">${r.thumb?`<img src="${esc(r.thumb)}" alt="" style="width:42px;height:74px;object-fit:cover;border-radius:8px;flex:none">`:''}<div class="t"><b style="font-weight:600">${r.status==='scheduled'?'Posts '+fmt(r.at):r.status==='posted'?'Posted '+fmt(r.postedAt||r.at):fmt(r.at)}</b><p>${r.error?esc(r.error):r.status==='posted'?'Live on Facebook for 24 hours':'Waiting for its time'}</p></div><span class="tag ${cls}">${lab}</span><button class="gh sm" data-stdel="${esc(r.id)}" title="Remove">✕</button></div>`}).join(''):'<p class="empty">No stories yet. Choose an image to start.</p>';
+  const at=$('stAt');if(at&&!at.min){const d=new Date(Date.now()+10*60000);d.setSeconds(0,0);at.min=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}}
 
 /* ---------- new message alerts ---------- */
 const seenClient={};let alertsReady=false;
@@ -551,7 +580,7 @@ $('pageList').addEventListener('click',async e=>{
 /* ---------- render + data ---------- */
 function renderView(){
   if(view==='dash')renderDash();else if(view==='inbox')renderInbox();else if(view==='briefs')renderBriefs();else if(view==='finder'){renderPicker();renderRes()}
-  else if(view==='quotes')renderQuotes();else if(view==='projects')renderBoard();else if(view==='library')renderLib();else if(view==='pages')renderPages();
+  else if(view==='quotes')renderQuotes();else if(view==='projects')renderBoard();else if(view==='library')renderLib();else if(view==='pages')renderPages();else if(view==='stories')renderStories();
 }
 const rerender=()=>{renderNav();renderView()};
 (async()=>{
@@ -561,6 +590,7 @@ const rerender=()=>{renderNav();renderView()};
   const done=()=>{if(loaded.sites&&loaded.threads)clearTimeout(timer)};
   db.collection('sites').onSnapshot(s=>{sites=s.docs.map(d=>({id:d.id,...d.data()}));loaded.sites=true;done();if(view!=='quotes')rerender();else renderNav()},()=>{loaded.sites=true;rerender()});
   db.collection('threads').onSnapshot(s=>{threads=s.docs.map(d=>({id:d.id,...d.data()}));notifyNew();loaded.threads=true;done();rerender()},()=>{loaded.threads=true;rerender()});
+  db.collection('stories').onSnapshot(s=>{stories=s.docs.map(d=>({id:d.id,...d.data()}));if(view==='stories')renderStories()},()=>{});
   db.collection('pages').onSnapshot(s=>{pages=s.docs.map(d=>({id:d.id,...d.data()}));rerender()},()=>{});
   loadAR();renderAlertBtn();
   db.doc('settings/pricing2').get().then(s=>{if(s&&s.exists){const d=s.data();prices={tiers:{...DEF_PRICING.tiers,...d.tiers},addons:{...DEF_PRICING.addons,...d.addons},branding:{...DEF_PRICING.branding,...d.branding}};rerender()}}).catch(()=>{});
