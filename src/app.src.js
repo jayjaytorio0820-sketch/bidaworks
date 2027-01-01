@@ -288,13 +288,6 @@ function renderDash(){
   const dl=threads.filter(t=>st(t)!=='lost').map(t=>{const b=briefOf(t),ref=(t.messages||[])[0]?.at||t.updatedAt;return{t,b,due:parseDue(b.deadline,ref)}}).filter(x=>x.due).sort((a,b)=>a.due-b.due);
   $('dlCount').textContent=dl.length?dl.length+' with dates':'';
   $('dashDue').innerHTML=dl.length?dl.slice(0,5).map(({t,b,due})=>{const days=Math.ceil((due-now)/864e5),lab=days<0?'Overdue '+(-days)+'d':days===0?'Today':days+' days left',c=days<=3?' red':days<=7?' amb':'';return `<button class="row" data-open="${esc(t.id)}" style="width:100%;text-align:left">${avOf(t)}<div class="t"><b style="font-weight:600">${esc(t.name)}</b><p>${esc(b.deadline)} · ${new Date(due).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</p></div><span class="due${c}">${lab}</span></button>`}).join(''):'<p class="empty">No deadlines found in briefs yet.</p>';
-  // conversion
-  const tot=threads.length,w=won.length,l=cnt('lost');
-  $('convRate').textContent=tot?Math.round(w/tot*100)+'%':'0%';
-  $('convSub').textContent=`${w} of ${tot} clients won · ${l} lost`+(w+l?` · ${Math.round(w/(w+l)*100)}% win rate on closed deals`:'');
-  const ic={};threads.forEach(t=>{const k=briefOf(t).ind[0];if(k)ic[k]=(ic[k]||0)+1});const top=Object.entries(ic).sort((a,b)=>b[1]-a[1]).slice(0,4),mx=top[0]?top[0][1]:1;
-  $('topInd').innerHTML=top.length?top.map(([k,n])=>`<div class="bar"><span>${esc(IND[k].n)}</span><i style="width:${Math.max(8,n/mx*100)}%"></i><em>${n}</em></div>`).join(''):'<p class="muted" style="font-size:13px">No data yet.</p>';
-  $('dashSitesTxt').textContent=sites.length+' sites in library';
   // latest
   const rec=[...threads].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,6);
   $('dashRecent').innerHTML=rec.length?rec.map(t=>{const b=briefOf(t);return `<button class="row" data-open="${esc(t.id)}" style="width:100%;text-align:left">${avOf(t)}<div class="t"><b style="font-weight:600">${esc(t.name)}</b><p>${esc((b.ind[0]?IND[b.ind[0]].n:'No industry yet')+' · '+peso(quoteOf(b).total))}</p></div><span class="tag t-${t.status||'new'}">${SN[t.status||'new']}</span></button>`}).join(''):'<p class="empty">No clients yet. Press + New brief.</p>';
