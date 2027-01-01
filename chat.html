@@ -52,7 +52,7 @@ textarea:focus{border-color:var(--gold)}
 .intro input{background:var(--soft);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;padding:11px 14px;outline:none}
 .intro input:focus{border-color:var(--gold)}
 .intro button{justify-self:start;background:linear-gradient(135deg,var(--gold),var(--ember));color:#1b0f06;border:0;border-radius:99px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer}
-.locked .chips,.locked #f{opacity:.4;pointer-events:none}
+.locked .chips{display:none}
 @media (max-width:520px){.price{display:none}.m{max-width:88%}}
 </style>
 </head>
@@ -104,26 +104,24 @@ textarea:focus{border-color:var(--gold)}
   add({from:"bot",at:0,text:"Hi! 👋 Welcome to Torocrest Studio.\n\nWe build premium websites and systems for growing businesses, from ₱999. Ask me anything about websites, branding or prices. Taglish or English is fine!"});
   var app = document.getElementById("app");
   var who = {name: store.get("tc_chat_name")||"", contact: store.get("tc_chat_contact")||""};
-  function unlock(){ app.classList.remove("locked"); }
+  function unlock(){ app.classList.remove("locked"); t.placeholder = "Type your message…"; }
   if(who.name){ unlock(); } else {
-    var card = document.createElement("form"); card.className = "intro";
-    card.innerHTML = '<b>Before we start</b><p>So our team knows who we\'re talking to and can follow up with you.</p>'+
-      '<label>Your name *<input name="n" required maxlength="80" autocomplete="name" placeholder="e.g. Maria Santos"></label>'+
-      '<label>Messenger name, mobile or email (optional)<input name="c" maxlength="120" placeholder="e.g. 0917 123 4567"></label>'+
-      '<button type="submit">Start chat</button>';
-    log.insertBefore(card, typing);
-    card.addEventListener("submit", function(e){
-      e.preventDefault();
-      var n = card.n.value.trim(), c = card.c.value.trim(); if(!n) return;
-      who = {name:n, contact:c}; store.set("tc_chat_name", n); store.set("tc_chat_contact", c);
-      card.remove(); unlock();
-      add({from:"bot",at:0.5,text:"Nice to meet you, "+n.split(" ")[0]+"! 😊 What can we help you with?"});
-      t.focus();
-    });
+    app.classList.add("locked");
+    t.placeholder = "Type your Facebook name…";
+    add({from:"bot",at:0.5,text:"Bago tayo magsimula, ano po ang Facebook name ninyo? 😊 Para ma-message din namin kayo sa Messenger kung kailangan."});
+  }
+  function setName(n){
+    n = n.replace(/\s+/g," ").trim().slice(0,80); if(!n) return;
+    who = {name:n, contact:"Facebook: "+n}; store.set("tc_chat_name", n); store.set("tc_chat_contact", who.contact);
+    add({from:"you",at:0.55,text:n}); t.value=""; grow();
+    unlock();
+    add({from:"bot",at:0.6,text:"Salamat, "+n.split(" ")[0]+"! 😊 Paano po namin kayo matutulungan? Pwede kayong magtanong tungkol sa website, branding o presyo."});
+    t.focus();
   }
 
   function send(text){
-    text = (text||"").trim(); if(!text||busy||!who.name) return;
+    text = (text||"").trim(); if(!text||busy) return;
+    if(!who.name){ setName(text); return; }
     busy = true; s.disabled = true; chips.style.display = "none";
     add({from:"you",at:Date.now(),text:text}); t.value = ""; grow();
     typing.style.display = "block"; log.scrollTop = log.scrollHeight;
