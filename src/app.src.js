@@ -272,7 +272,17 @@ function renderDash(){
   const d0=new Date(),ms=+new Date(d0.getFullYear(),d0.getMonth(),1),won=threads.filter(t=>st(t)==='won');
   const closed=won.filter(t=>(t.wonAt||t.updatedAt||0)>=ms).reduce((s,t)=>s+quoteOf(briefOf(t)).total,0);
   $('incMonth').textContent=d0.toLocaleDateString('en-PH',{month:'long',year:'numeric'});
-  $('incClosed').textContent=peso(closed);$('incDown').textContent=peso(Math.round(closed/2));$('incCare').textContent=peso(won.length*800)+'/mo';
+  const inMonth=x=>x&&x>=ms;
+  const received=threads.reduce((s,t)=>{const p=t.payments||{};return s+(inMonth(p.downAt)?(+p.down||0):0)+(inMonth(p.finalAt)?(+p.final||0):0)},0);
+  const toCollect=threads.filter(t=>st(t)==='won'||paidOf(t)>0).reduce((s,t)=>s+Math.max(0,quoteOf(briefOf(t)).total-paidOf(t)),0);
+  $('incClosed').textContent=peso(closed);$('incDown').textContent=peso(received);$('incCare').textContent=peso(toCollect);
+  // follow up: quiet clients and undecided quotes
+  const fu=threads.filter(active).map(t=>{const real=(t.messages||[]).filter(m=>!m.bot),last=real.slice(-1)[0],lastAny=(t.messages||[]).slice(-1)[0];
+    if(st(t)==='quoted'){const age=now-(t.updatedAt||0);return age>=2*864e5?{t,age,why:'Quoted, no decision'}:null}
+    if(lastAny&&lastAny.from==='me'&&!t.needsHuman){const age=now-(lastAny.at||0);return age>=2*864e5?{t,age,why:'No reply from client'}:null}
+    return null}).filter(Boolean).sort((a,b)=>b.age-a.age);
+  $('fuCount').textContent=fu.length?fu.length+' to follow up':'';
+  $('dashFU').innerHTML=fu.length?fu.slice(0,6).map(({t,age,why})=>`<button class="row" data-open="${esc(t.id)}" style="width:100%;text-align:left">${avOf(t)}<div class="t"><b style="font-weight:600">${esc(t.name)}</b><p>${why} · ${esc(briefOf(t).contact||'no contact saved')}</p></div><span class="due${age>=5*864e5?' red':' amb'}">${Math.floor(age/864e5)}d ago</span></button>`).join(''):'<p class="empty">No follow-ups needed ✦ Everyone is up to date.</p>';
   $('dashValue').textContent=peso(threads.filter(active).reduce((s,t)=>s+quoteOf(briefOf(t)).total,0));
   // deadlines
   const dl=threads.filter(t=>st(t)!=='lost').map(t=>{const b=briefOf(t),ref=(t.messages||[])[0]?.at||t.updatedAt;return{t,b,due:parseDue(b.deadline,ref)}}).filter(x=>x.due).sort((a,b)=>a.due-b.due);
@@ -326,6 +336,15 @@ function quoteBox(b){
   ${q.gateway?`<div class="tag t-new" style="margin-top:6px">Automatic payment gateway is custom: escalate</div>`:''}
   </div>`;
 }
+function paidOf(t){const p=t.payments||{};return (+p.down||0)+(+p.final||0)}
+function payBox(th,b){const p=th.payments||{},total=quoteOf(b).total,paid=paidOf(th),bal=Math.max(0,total-paid);
+  const d=x=>x?new Date(x).toLocaleDateString('en-PH',{month:'short',day:'numeric'}):'';
+  return `<div class="box"><h4>PAYMENTS</h4>
+  <div style="display:grid;gap:8px;margin-top:8px">
+   <label style="display:grid;gap:4px;font-size:12px;color:var(--mute);font-weight:600">Down payment received (₱)${p.downAt?' · '+d(p.downAt):''}<input id="payDown" type="number" min="0" step="1" inputmode="numeric" placeholder="${Math.ceil(total/2)}" value="${p.down||''}"></label>
+   <label style="display:grid;gap:4px;font-size:12px;color:var(--mute);font-weight:600">Balance received (₱)${p.finalAt?' · '+d(p.finalAt):''}<input id="payFinal" type="number" min="0" step="1" inputmode="numeric" placeholder="${Math.floor(total/2)}" value="${p.final||''}"></label>
+  </div>
+  <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px"><span>Paid <b>${peso(paid)}</b> of ${peso(total)}</span><span class="due${bal?' amb':''}">${bal?'To collect '+peso(bal):'Fully paid ✓'}</span></div></div>`}
 function renderBrief(th){
   const b=briefOf(th),q={ind:b.ind,sty:b.sty,feat:b.feat},top=matches(q,3),st=th.status||'new';
   const biz=b.biz||(th.name.split(' ')[0]+"'s business");
@@ -342,9 +361,10 @@ function renderBrief(th){
     </dl>
     <div class="box"><h4>TOP INSPIRATION MATCHES</h4>${top.length?`<div class="mini">${top.map(({s,pct})=>{const [bg]=(s.colors||[]).map(hex);return `<a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener"><div class="pv" style="background:${bg}"><i>${pct}%</i></div><span>${esc(s.name)}</span></a>`}).join('')}</div>`:'<p class="muted" style="margin:0;font-size:13px">Add more details to see matches.</p>'}</div>
     ${quoteBox(b)}
+    ${payBox(th,b)}
     <label style="display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mute)">Branding<select id="brSel">${BRANDING.map(x=>`<option value="${x.id}"${(b.branding||'')===x.id?' selected':''}>${x.n}${x.id?' · '+peso(+prices.branding[x.id]||x.p):''}</option>`).join('')}</select></label>
     <label style="display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mute)">Status<select id="stSel">${STATUS.map(([k,l])=>`<option value="${k}"${k===st?' selected':''}>${l}</option>`).join('')}</select></label>
-    <div style="display:grid;gap:8px"><button class="btn" id="pushB">Push to Inspiration Finder</button><button class="gh" id="editB">Edit brief</button><button class="linkb" id="delT" style="color:#d92d20;justify-self:center">Delete conversation</button></div>
+    <div style="display:grid;gap:8px"><button class="btn" id="pushB">Push to Inspiration Finder</button><button class="gh" id="editB">Edit brief</button></div>
   </div>`;
 }
 $('threadList').addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;cur=b.dataset.th;$('work').classList.add('detail');renderInbox();
@@ -361,13 +381,30 @@ $('work').addEventListener('click',e=>{
   if(e.target.id==='delT'){const b=e.target;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected){b.dataset.c='';b.textContent='Delete conversation'}},3000);return}
     const id=cur;cur=null;$('work').classList.remove('detail');db?.doc('threads/'+id).delete().then(()=>toast('Deleted')).catch(()=>toast('Delete failed'))}
 });
-$('work').addEventListener('change',e=>{const th=threads.find(t=>t.id===cur);if(!th)return;if(e.target.id==='stSel')save(th,{status:e.target.value});if(e.target.id==='brSel')save(th,{brief:{...(th.brief||{}),branding:e.target.value}})});
+$('work').addEventListener('change',e=>{const th=threads.find(t=>t.id===cur);if(!th)return;if(e.target.id==='payDown'||e.target.id==='payFinal'){const k=e.target.id==='payDown'?'down':'final',v=Math.max(0,Math.round(+e.target.value||0)),p={...(th.payments||{})};p[k]=v;p[k+'At']=v?(p[k+'At']&&(th.payments||{})[k]===v?p[k+'At']:Date.now()):null;save(th,{payments:p});toast(v?'Payment saved':'Payment cleared');return}if(e.target.id==='stSel')save(th,{status:e.target.value});if(e.target.id==='brSel')save(th,{brief:{...(th.brief||{}),branding:e.target.value}})});
 async function fbCall(body){const sb=window.bwSupabase;if(!sb)throw new Error('Please sign in first.');const{data,error}=await sb.functions.invoke('fb-send',{body});if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}if(data&&data.error)throw new Error(data.error);return data}
 const nameTried=new Set();
 function fixName(th){if(!th||th.source!=='fb'||!th.psid||th.name!=='Messenger user'||nameTried.has(th.id))return;nameTried.add(th.id);fbCall({threadId:th.id,action:'profile'}).catch(()=>{})}
 $('work').addEventListener('submit',async e=>{if(e.target.id!=='replyF')return;e.preventDefault();const v=$('replyIn').value.trim(),th=threads.find(t=>t.id===cur);if(!v||!th)return;
  if(th.source==='fb'&&th.psid){const b=e.target.querySelector('button');b.disabled=true;b.textContent='Sending…';try{await fbCall({threadId:th.id,text:v});$('replyIn').value='';toast('Sent to Messenger ✓')}catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Send'}return}
  save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now(),...(th.source==='web'?{via:'web'}:{})}],...(th.source==='web'?{humanAt:Date.now(),needsHuman:false}:{})});$('replyIn').value='';if(th.source==='web')toast('Sent to website chat ✓')});
+
+/* ---------- new message alerts ---------- */
+const seenClient={};let alertsReady=false;
+function notifyNew(){
+  const fresh=[];
+  threads.forEach(t=>{const last=(t.messages||[]).filter(m=>m.from==='client').slice(-1)[0];if(!last)return;const at=last.at||0;
+    if(alertsReady&&at>(seenClient[t.id]||0))fresh.push({t,last});seenClient[t.id]=Math.max(seenClient[t.id]||0,at)});
+  if(!alertsReady){alertsReady=true;return}
+  fresh.forEach(({t,last})=>{
+    toast('New message from '+t.name);
+    try{if('Notification' in window&&Notification.permission==='granted'){const n=new Notification('New message · '+t.name,{body:String(last.text||'').slice(0,120),icon:'favicon.svg',tag:t.id});n.onclick=()=>{window.focus();cur=t.id;$('work').classList.add('detail');go('inbox')}}}catch(_){}
+    try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.05;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.15)}catch(_){}
+  });
+}
+function renderAlertBtn(){const b=$('alertBtn');if(!b)return;if(!('Notification' in window)){b.style.display='none';return}
+  const p=Notification.permission;b.textContent=p==='granted'?'🔔 Alerts on':p==='denied'?'🔕 Alerts blocked':'🔔 Turn on alerts';b.disabled=p!=='default'}
+document.addEventListener('click',e=>{if(e.target.id!=='alertBtn')return;try{Notification.requestPermission().then(()=>{renderAlertBtn();if(Notification.permission==='granted')toast('Alerts are on for this device')})}catch(_){}});
 
 /* ---------- auto-reply mode ---------- */
 let arMode=null;
@@ -530,9 +567,9 @@ const rerender=()=>{renderNav();renderView()};
   if(!db){clearTimeout(timer);loaded.sites=loaded.threads=true;rerender();return}
   const done=()=>{if(loaded.sites&&loaded.threads)clearTimeout(timer)};
   db.collection('sites').onSnapshot(s=>{sites=s.docs.map(d=>({id:d.id,...d.data()}));loaded.sites=true;done();if(view!=='quotes')rerender();else renderNav()},()=>{loaded.sites=true;rerender()});
-  db.collection('threads').onSnapshot(s=>{threads=s.docs.map(d=>({id:d.id,...d.data()}));loaded.threads=true;done();rerender()},()=>{loaded.threads=true;rerender()});
+  db.collection('threads').onSnapshot(s=>{threads=s.docs.map(d=>({id:d.id,...d.data()}));notifyNew();loaded.threads=true;done();rerender()},()=>{loaded.threads=true;rerender()});
   db.collection('pages').onSnapshot(s=>{pages=s.docs.map(d=>({id:d.id,...d.data()}));rerender()},()=>{});
-  loadAR();
+  loadAR();renderAlertBtn();
   db.doc('settings/pricing2').get().then(s=>{if(s&&s.exists){const d=s.data();prices={tiers:{...DEF_PRICING.tiers,...d.tiers},addons:{...DEF_PRICING.addons,...d.addons},branding:{...DEF_PRICING.branding,...d.branding}};rerender()}}).catch(()=>{});
 })();
 const hot=window.claude?.hot;

@@ -37,15 +37,15 @@
   <div class="top"><h1>Dashboard</h1><button class="btn" data-act="newbrief">+ New brief</button></div>
   <div class="pipe" id="pipe"></div>
   <div class="dgrid">
-    <div class="card sec"><div class="sh"><h3>Needs reply</h3><span class="muted" id="nrCount"></span></div><div id="dashReply"></div></div>
+    <div class="card sec"><div class="sh"><h3>Needs reply</h3><span class="muted" id="nrCount"></span><button class="gh sm" id="alertBtn" style="margin-left:auto">🔔 Turn on alerts</button></div><div id="dashReply"></div></div>
     <div class="card sec"><div class="sh"><h3>Income this month</h3><span class="muted" id="incMonth"></span></div>
       <div class="kgrid">
         <div class="kv hl"><small>Closed (Won)</small><b id="incClosed">₱0</b></div>
-        <div class="kv"><small>50% down payments</small><b id="incDown">₱0</b></div>
-        <div class="kv"><small>Care plans (₱800/mo)</small><b id="incCare">₱0</b></div>
+        <div class="kv"><small>Received this month</small><b id="incDown">₱0</b></div>
+        <div class="kv"><small>Balance to collect</small><b id="incCare">₱0</b></div>
         <div class="kv"><small>Pipeline value</small><b id="dashValue">₱0</b></div>
       </div>
-      <p class="muted note">Pipeline = estimated quotes of active clients. Care plans assume every Won client signs up.</p>
+      <p class="muted note">Received = payments you logged this month. Balance = what Won clients still owe. Pipeline = estimated quotes of active clients.</p>
     </div>
   </div>
   <div class="dgrid" style="margin-top:14px">
@@ -55,6 +55,7 @@
       <h4 class="subh">Top industries asking</h4><div id="topInd"></div>
     </div>
   </div>
+  <div class="card sec" style="margin-top:14px"><div class="sh"><h3>Follow up</h3><span class="muted" id="fuCount"></span></div><div id="dashFU"></div></div>
   <div class="card sec" style="margin-top:14px"><h3>Latest clients</h3><div id="dashRecent"></div></div>
 </section>
 
@@ -189,6 +190,6 @@
 </form></dialog>
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=del1"></script>
+<script src="app.js?v=grow1"></script>
 </body>
 </html>
