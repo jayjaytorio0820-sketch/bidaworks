@@ -46,11 +46,18 @@ form button:disabled{opacity:.5;cursor:default}
 .foot{text-align:center;font-size:11px;color:var(--mute);padding:0 16px 8px}
 .foot a{color:var(--mute)}
 .err{align-self:center;color:#ffb4a3;font-size:12px}
+.intro{align-self:stretch;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:10px;animation:in .2s ease}
+.intro b{font-size:15px}.intro p{margin:0;color:var(--mute);font-size:13px}
+.intro label{font-size:12px;color:var(--mute);display:grid;gap:5px}
+.intro input{background:var(--soft);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;padding:11px 14px;outline:none}
+.intro input:focus{border-color:var(--gold)}
+.intro button{justify-self:start;background:linear-gradient(135deg,var(--gold),var(--ember));color:#1b0f06;border:0;border-radius:99px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer}
+.locked .chips,.locked form{opacity:.4;pointer-events:none}
 @media (max-width:520px){.price{display:none}.m{max-width:88%}}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app locked" id="app">
   <header>
     <svg viewBox="0 0 400 400" aria-hidden="true"><rect width="400" height="400" rx="88" fill="#0F1226"/><defs><linearGradient id="fh" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="340" y2="60"><stop offset="0" stop-color="#FFE07A"/><stop offset=".5" stop-color="#F5A63A"/><stop offset="1" stop-color="#E4572E"/></linearGradient><linearGradient id="fr" gradientUnits="userSpaceOnUse" x1="110" y1="170" x2="290" y2="340"><stop offset="0" stop-color="#22C7A9"/><stop offset=".55" stop-color="#2FD6E6"/><stop offset="1" stop-color="#4C7DFF"/></linearGradient><linearGradient id="fp" gradientUnits="userSpaceOnUse" x1="200" y1="140" x2="200" y2="250"><stop offset="0" stop-color="#FF4D7A"/><stop offset="1" stop-color="#7A5CFF"/></linearGradient></defs><g transform="translate(40 34) scale(.8)"><path d="M68 84 A150 150 0 0 0 332 84" fill="none" stroke="url(#fh)" stroke-width="46" stroke-linecap="round"/><path d="M246.8 202.1 A76 76 0 1 1 153.2 202.1" fill="none" stroke="url(#fr)" stroke-width="44" stroke-linecap="round"/><path d="M200 150 V250" stroke="url(#fp)" stroke-width="40" stroke-linecap="round"/></g></svg>
     <div class="brand"><b>TORO<span>CREST</span> STUDIO</b><small><span class="dot"></span>Online · usually replies in seconds</small></div>
@@ -95,13 +102,32 @@ form button:disabled{opacity:.5;cursor:default}
 
   log.appendChild(typing);
   add({from:"bot",at:0,text:"Hi! 👋 Welcome to Torocrest Studio.\n\nWe build premium websites and systems for growing businesses, from ₱999. Ask me anything about websites, branding or prices. Taglish or English is fine!"});
+  var app = document.getElementById("app");
+  var who = {name: store.get("tc_chat_name")||"", contact: store.get("tc_chat_contact")||""};
+  function unlock(){ app.classList.remove("locked"); }
+  if(who.name){ unlock(); } else {
+    var card = document.createElement("form"); card.className = "intro";
+    card.innerHTML = '<b>Before we start</b><p>So our team knows who we\'re talking to and can follow up with you.</p>'+
+      '<label>Your name *<input name="n" required maxlength="80" autocomplete="name" placeholder="e.g. Maria Santos"></label>'+
+      '<label>Messenger name, mobile or email (optional)<input name="c" maxlength="120" placeholder="e.g. 0917 123 4567"></label>'+
+      '<button type="submit">Start chat</button>';
+    log.insertBefore(card, typing);
+    card.addEventListener("submit", function(e){
+      e.preventDefault();
+      var n = card.n.value.trim(), c = card.c.value.trim(); if(!n) return;
+      who = {name:n, contact:c}; store.set("tc_chat_name", n); store.set("tc_chat_contact", c);
+      card.remove(); unlock();
+      add({from:"bot",at:0.5,text:"Nice to meet you, "+n.split(" ")[0]+"! 😊 What can we help you with?"});
+      t.focus();
+    });
+  }
 
   function send(text){
-    text = (text||"").trim(); if(!text||busy) return;
+    text = (text||"").trim(); if(!text||busy||!who.name) return;
     busy = true; s.disabled = true; chips.style.display = "none";
     add({from:"you",at:Date.now(),text:text}); t.value = ""; grow();
     typing.style.display = "block"; log.scrollTop = log.scrollHeight;
-    call({action:"send",chatId:chatId,key:key,text:text}).then(function(j){
+    call({action:"send",chatId:chatId,key:key,text:text,name:who.name,contact:who.contact}).then(function(j){
       (j.messages||[]).forEach(function(m){ if(m.from!=="you") add(m); else if(m.at>last) last=m.at });
     }).catch(function(e){ err(e.message) }).then(function(){ typing.style.display="none"; busy=false; s.disabled=false; t.focus() });
   }
