@@ -286,6 +286,7 @@ function renderPaste() {
   ${offBanner()}
   <div class="stats"><button class="stat" data-go="fu"><b>${fu}</b><span>Follow up</span></button><button class="stat" data-go="mine"><b>${week}</b><span>New this week</span></button><button class="stat" data-go="drafts"><b>${drafts.length + queue.length}</b><span>To review</span></button></div>
   ${drafts.length || queue.length ? `<div class="card" id="draftBox"><h2>Ready to review</h2>${drafts.map((d) => `<button class="client" data-draft="${esc(d.id)}"><div class="av" style="background:${colorOf(d.brief.name)}">${esc(initials(d.brief.name))}</div><div class="t"><b>${esc(d.brief.name || 'Unknown client')}</b><p>${esc(d.brief.summary || '')}</p></div><span class="tag t-brief">Review</span></button>`).join('')}${queue.map((q) => `<div class="client"><div class="av" style="background:var(--panel2);color:var(--mute)">⏳</div><div class="t"><b>Waiting for internet</b><p>${esc((q.text || q.images.length + ' screenshot(s)').slice(0, 80))}</p></div><button class="gh s danger" data-unq="${esc(q.id)}">Remove</button></div>`).join('')}</div>` : ''}
+  <button class="btn block" id="pNew" style="margin-bottom:12px">➕ Add a new client</button>
   <div class="card"><h2>Paste a conversation</h2>
   <p class="mute sm" style="margin:-4px 0 12px">Copy the chat from Messenger and paste it here, or add screenshots. Gemini will write the brief.</p>
   <label class="f">Client<select id="pFor"><option value="">➕ New client</option>${opts}</select></label>
@@ -301,6 +302,7 @@ function renderPaste() {
   $('pFile').onchange = async (e) => { const files = [...e.target.files].slice(0, 6 - pasteImgs.length); for (const f of files) { try { pasteImgs.push(await shrink(f)); } catch (_) { toast('Could not read an image'); } } if (e.target.files.length > files.length) toast('Up to 6 screenshots per chat'); renderPaste(); };
   $('pThumbs').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b) { pasteImgs.splice(+b.dataset.rm, 1); renderPaste(); } };
   $('pGo').onclick = submitPaste;
+  $('pNew').onclick = openNewClient;
   $('view').querySelectorAll('[data-draft]').forEach((b) => (b.onclick = () => openReview(drafts.find((d) => d.id === b.dataset.draft))));
   $('view').querySelectorAll('[data-unq]').forEach((b) => (b.onclick = () => { queue = queue.filter((q) => q.id !== b.dataset.unq); saveQueue(); renderView(); }));
   $('view').querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { const g = b.dataset.go; if (g === 'drafts') { const el = $('draftBox'); if (el) el.scrollIntoView({ behavior: 'smooth' }); else toast('Nothing to review'); return; } clientScope = 'mine'; clientFilter = g === 'fu' ? 'fu' : 'all'; go('clients'); }));
@@ -327,6 +329,50 @@ async function submitPaste() {
     const d = { id: item.id, at: item.at, text, clientId: item.clientId, brief, imgCount: item.images.length };
     drafts.unshift(d); saveDrafts(); pasteText = ''; pasteImgs = []; pasteFor = ''; busy = false; renderView(); openReview(d);
   } catch (e) { busy = false; b.disabled = false; b.textContent = '✨ Create brief with Gemini'; toast(e.message); }
+}
+
+
+/* ---------- add a new client by typing ---------- */
+function openNewClient() {
+  const el = document.createElement('div'); el.className = 'sheet';
+  const F = (id, label, ph, area) => `<label class="f">${label}${area ? `<textarea id="${id}" rows="3" placeholder="${ph}"></textarea>` : `<input id="${id}" placeholder="${ph}">`}</label>`;
+  el.innerHTML = `<div class="box" role="dialog" aria-label="New client"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">New client</h2><span class="sp"></span><button class="gh s" data-x>Close</button></div>
+  <p class="mute sm" style="margin:0 0 14px">Type what you know about the client from Facebook. Only the name is required. Gemini will turn it into a brief.</p>
+  ${F('nName', 'Full name (Facebook name) *', 'e.g. Ana Cruz')}${F('nBiz', 'Business / company', 'e.g. Ana Bakes')}${F('nType', 'Type of business', 'e.g. Home bakery')}
+  ${F('nNeeds', 'What they want made', 'e.g. Website with online ordering and GCash', 1)}${F('nContact', 'Contact number / email', 'e.g. 0917 123 4567')}
+  ${F('nBudget', 'Budget', 'e.g. ₱5,000')}${F('nDeadline', 'Deadline', 'e.g. Before February')}${F('nLoc', 'Location', 'e.g. Caloocan')}
+  ${F('nNotes', 'Questions / other notes', 'e.g. Asked how long delivery takes', 1)}
+  <label class="f">Status<select id="nSt">${STATUS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+  <button class="btn block" data-gen>✨ Generate brief with Gemini</button>
+  <button class="gh" style="width:100%;margin-top:8px" data-plain>Save without Gemini</button></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.onclick = (e) => { if (e.target === el || e.target.closest('[data-x]')) close(); };
+  setTimeout(() => el.querySelector('#nName').focus(), 50);
+  const v = (id) => el.querySelector('#' + id).value.trim();
+  const typed = () => ({ name: v('nName'), biz: v('nBiz'), bizType: v('nType'), needs: v('nNeeds'), contact: v('nContact'), budget: v('nBudget'), deadline: v('nDeadline'), location: v('nLoc'), questions: v('nNotes'), status: v('nSt') });
+  const asText = (t) => `New client details typed by the CSR (not a chat):\nName: ${t.name}\nBusiness: ${t.biz}\nType of business: ${t.bizType}\nWants: ${t.needs}\nContact: ${t.contact}\nBudget: ${t.budget}\nDeadline: ${t.deadline}\nLocation: ${t.location}\nQuestions / notes: ${t.questions}\nStatus chosen by the CSR: ${SN[t.status]}`;
+  const blankBrief = (t) => ({ ...t, summary: `${t.name}${t.biz ? ' of ' + t.biz : ''} was added by ${me.name}.${t.needs ? ' Wants: ' + t.needs + '.' : ''}`, nextStep: '', package: '', ind: [], sty: [], feat: [] });
+  el.querySelector('[data-plain]').onclick = () => {
+    const t = typed(); if (!t.name) { toast('Type the client name first'); return; }
+    const d = { id: uid36('q'), at: Date.now(), text: asText(t), clientId: null, brief: blankBrief(t), imgCount: 0, manual: true };
+    drafts.unshift(d); saveDrafts(); close(); renderView(); openReview(d);
+  };
+  el.querySelector('[data-gen]').onclick = async (e) => {
+    const t = typed(); if (!t.name) { toast('Type the client name first'); return; }
+    const text = asText(t);
+    if (!online() || !(await hasSession())) {
+      queue.push({ id: uid36('q'), at: Date.now(), text, images: [], clientId: null }); if (!saveQueue()) { queue.pop(); return; }
+      close(); toast('Saved to queue. Gemini will write the brief when you are online.'); renderView(); return;
+    }
+    const b = e.currentTarget; b.disabled = true; b.innerHTML = '<span class="loading"></span> Gemini is writing the brief…';
+    try {
+      const g = await callBrief({ text });
+      const brief = { ...g }; for (const [k, val] of Object.entries(t)) if (val) brief[k] = val; // what the CSR typed always wins
+      const d = { id: uid36('q'), at: Date.now(), text, clientId: null, brief, imgCount: 0, manual: true };
+      drafts.unshift(d); saveDrafts(); close(); renderView(); openReview(d);
+    } catch (err) { b.disabled = false; b.textContent = '✨ Generate brief with Gemini'; toast(err.message); }
+  };
 }
 
 /* ---------- review & save ---------- */
@@ -360,7 +406,7 @@ async function saveThread(d, b) {
   const now = Date.now();
   const notes = [b.bizType && 'Business type: ' + b.bizType, b.needs && 'Wants: ' + b.needs, b.questions && 'Questions: ' + b.questions, b.nextStep && 'Next step: ' + b.nextStep, b.package && 'Suggested package: ' + b.package].filter(Boolean).join('\n');
   const brief = { biz: b.biz, bizType: b.bizType, needs: b.needs, budget: b.budget, deadline: b.deadline, contact: b.contact, loc: b.location, questions: b.questions, notes, ind: b.ind || [], sty: b.sty || [], feat: b.feat || [], indOverride: (b.ind || [])[0] || '' };
-  const msgText = `📋 Chat pasted by ${me.name} (CSR app)${d.imgCount ? ` · ${d.imgCount} screenshot(s)` : ''}:\n${d.text || b.summary}`;
+  const msgText = d.manual ? `📝 Client added by ${me.name} (CSR app):\n${d.text}` : `📋 Chat pasted by ${me.name} (CSR app)${d.imgCount ? ` · ${d.imgCount} screenshot(s)` : ''}:\n${d.text || b.summary}`;
   const hist = { at: now, by: me.name, summary: b.summary, status: b.status };
   let id = d.clientId, doc;
   if (id) {
@@ -385,10 +431,11 @@ function renderClients() {
   const q = clientQuery.toLowerCase();
   const list = base.filter((t) => (clientFilter === 'all' || (clientFilter === 'fu' ? needsFU(t) : t.status === clientFilter)) && (!q || [t.name, t.brief.biz, t.brief.contact, t.brief.bizType].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const cnt = (f) => base.filter((t) => (f === 'fu' ? needsFU(t) : t.status === f)).length;
-  $('view').innerHTML = `<div class="top"><h1>Clients</h1><span class="sp"></span><div class="seg" style="width:170px"><button data-scope="mine" class="${clientScope === 'mine' ? 'on' : ''}">Mine</button><button data-scope="all" class="${clientScope === 'all' ? 'on' : ''}">Team</button></div></div>
+  $('view').innerHTML = `<div class="top"><h1>Clients</h1><button class="btn" style="min-height:36px;padding:6px 12px;font-size:13px" id="cNew">+ New</button><span class="sp"></span><div class="seg" style="width:170px"><button data-scope="mine" class="${clientScope === 'mine' ? 'on' : ''}">Mine</button><button data-scope="all" class="${clientScope === 'all' ? 'on' : ''}">Team</button></div></div>
   ${offBanner()}<input id="cq" type="search" placeholder="Search name, business or number" value="${esc(clientQuery)}" aria-label="Search clients">
   <div class="chips">${[['all', 'All'], ['fu', `Follow up (${cnt('fu')})`], ...STATUS.map(([k, l]) => [k, `${l} (${cnt(k)})`])].map(([k, l]) => `<button class="chip ${clientFilter === k ? 'on' : ''}" data-f="${k}">${esc(l)}</button>`).join('')}</div>
   <div id="cl">${list.length ? list.map((t) => `<button class="client" data-open="${esc(t.id)}"><div class="av" style="background:${colorOf(t.name)}">${esc(initials(t.name))}</div><div class="t"><b>${esc(t.name)}</b><p>${esc([t.brief.biz, t.brief.bizType].filter(Boolean).join(' · ') || t.summary || 'No details yet')}</p><p>${esc(ago(t.updatedAt))}${clientScope === 'all' && t.csr ? ' · ' + esc(t.csr.name) : ''}</p></div><div style="display:grid;gap:4px;justify-items:end"><span class="tag t-${esc(t.status)}">${esc(SN[t.status] || 'New')}</span>${needsFU(t) ? '<span class="tag t-fu">Follow up</span>' : ''}</div></button>`).join('') : `<p class="empty">${clientScope === 'mine' && !mine().length ? 'No clients yet. Paste your first chat in Paste Chat.' : 'No clients match.'}</p>`}</div>`;
+  $('cNew').onclick = openNewClient;
   $('view').querySelectorAll('[data-scope]').forEach((b) => (b.onclick = () => { clientScope = b.dataset.scope; renderClients(); }));
   $('view').querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { clientFilter = b.dataset.f; renderClients(); }));
   $('cq').oninput = (e) => { clientQuery = e.target.value; const pos = e.target.selectionStart; renderClients(); const i = $('cq'); i.focus(); i.setSelectionRange(pos, pos); };
@@ -480,7 +527,7 @@ function renderMore() {
   ${isOwner ? `<div class="card"><h2>Password reset requests</h2>${resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).length ? resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).map((r) => `<div class="client" style="cursor:default"><div class="av" style="background:${colorOf(r.username)}">${esc(initials(r.username))}</div><div class="t"><b>${esc(r.username)}</b><p>${esc(ago(Date.parse(r.created_at)))}${r.device ? ' · ' + esc(r.device) : ''}</p></div>${r.status === 'pending' ? `<div style="display:grid;gap:6px"><button class="btn" style="min-height:34px;padding:6px 12px;font-size:13px" data-ap="${esc(r.id)}">Approve</button><button class="gh s danger" data-dn="${esc(r.id)}">Deny</button></div>` : '<span class="tag t-won">Approved</span>'}</div>`).join('') : '<p class="mute sm" style="margin:0">No requests right now.</p>'}<p class="mute sm" style="margin:10px 0 0">Only approve a request you know your teammate sent. After approval, only the phone that asked can set the new password (valid for 24 hours).</p></div>` : ''}
   <div class="card"><h2>Security</h2><div style="display:grid;gap:8px"><button class="gh" id="mLock">🔒 Lock now</button><button class="gh" id="mPin">🔢 Change PIN</button><button class="gh" id="mSync">⟳ Sync now</button><button class="gh danger" id="mOut">Sign out and clear this phone</button></div>
   <p class="mute sm" style="margin:12px 0 0">The app locks after ${LOCK_AFTER / 60000} minutes away. Your PIN stays on this phone only. Sign out if you lose the phone or hand it to someone else.</p></div>
-  <p class="mute sm" style="text-align:center">Torocrest CSR · v3 · <span id="syncL"></span></p>`;
+  <p class="mute sm" style="text-align:center">Torocrest CSR · v4 · <span id="syncL"></span></p>`;
   setSyncLabel();
   $('mNameB').onclick = () => { const n = $('mName').value.trim(); if (!n) return; me.name = n; LS.set('tc_csr_me', me); toast('Name saved ✓'); renderMore(); };
   $('view').querySelectorAll('[data-ap]').forEach((b) => (b.onclick = () => decideReset(b.dataset.ap, true)));
