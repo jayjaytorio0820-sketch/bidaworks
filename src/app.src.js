@@ -260,7 +260,7 @@ function parseDue(str,ref){if(!str)return null;const t=str.toLowerCase(),r=new D
   let dt=d?new Date(y,mi,d):new Date(y,mi+1,0);if(dt<new Date(y,r.getMonth(),1))dt=d?new Date(y+1,mi,d):new Date(y+1,mi+1,0);return +dt}
 const waitFor=ms=>{const h=Math.floor(ms/36e5);return h<1?'just now':h<24?h+'h':Math.floor(h/24)+'d'};
 const avOf=t=>`<div class="av" style="background:${colorOf(t.name)}">${esc(initials(t.name))}</div>`;
-function renderDash(){
+function renderDash(){loadResets();
   const now=Date.now(),st=t=>t.status||'new',active=t=>!['won','lost'].includes(st(t));
   const cnt=k=>threads.filter(t=>st(t)===k).length;
   $('pipe').innerHTML=STATUS.slice(0,5).map(([k,l],i)=>`<button class="st${i===0?' on':''}" data-go="${i===0?'inbox':'projects'}"><small>${l}</small><div class="n">${cnt(k)}</div></button>`).join('');
@@ -408,6 +408,19 @@ document.addEventListener('submit',e=>{if(e.target.id!=='scForm')return;e.preven
   if(!data.title||!data.text.trim()){toast('Title and text are required');return}
   const id=scEdit||('s_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),old=scripts.find(x=>x.id===id);
   db.doc('scripts/'+id).set({...(old||{}),...data,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()}).then(()=>{$('scForm').style.display='none';scEdit=null;toast('Script saved ✓')}).catch(()=>toast('Save failed'))});
+
+/* ---------- CSR password reset approvals (admin only) ---------- */
+let resetReqs=[];
+let rsAt=0;async function loadResets(force){if(!force&&Date.now()-rsAt<20000)return;rsAt=Date.now();const sbc=window.bwSupabase,c=$('resetCard');if(!sbc||!c)return;
+  try{const{data,error}=await sbc.functions.invoke('csr-reset',{body:{action:'list'}});if(error)throw error;resetReqs=(data.requests||[]).filter(r=>r.status==='pending')}catch(_){resetReqs=[]}
+  c.style.display=resetReqs.length?'':'none';
+  c.innerHTML=resetReqs.length?`<h3 style="margin:0 0 8px">🔑 Password reset request${resetReqs.length>1?'s':''}</h3><p class="muted" style="margin:0 0 12px;font-size:13px">A teammate asked to reset their password in the CSR app. Approve only if you know they sent it. After you approve, only the phone that asked can set the new password.</p>`+resetReqs.map(r=>`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="flex:1">${esc(r.username)}</b><span class="muted" style="font-size:12px">${esc(new Date(r.created_at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}${r.device?' · '+esc(r.device):''}</span><button class="btn sm" data-rsok="${esc(r.id)}">Approve</button><button class="gh sm" data-rsno="${esc(r.id)}" style="color:#d92d20">Deny</button></div>`).join(''):''}
+document.addEventListener('click',async e=>{const ok=e.target.closest&&e.target.closest('[data-rsok]'),no=e.target.closest&&e.target.closest('[data-rsno]');if(!ok&&!no)return;
+  const id=(ok||no).dataset[ok?'rsok':'rsno'],r=resetReqs.find(x=>x.id===id);if(!r)return;
+  if(!confirm(ok?`Approve the password reset for ${r.username}?`:`Deny the password reset for ${r.username}?`))return;
+  const{data,error}=await window.bwSupabase.functions.invoke('csr-reset',{body:{action:'decide',id,approve:!!ok}});
+  toast(error||!data?.ok?'Could not save. Try again.':ok?'Approved ✓ They can now set a new password.':'Denied');loadResets(true)});
+setInterval(()=>{if(view==='dash'&&!document.hidden)loadResets()},60000);
 
 /* ---------- sample works ---------- */
 let works=[],wkSel=new Set(),wkEdit=null;

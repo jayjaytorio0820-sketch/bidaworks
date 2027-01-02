@@ -89,6 +89,7 @@ function renderLogin(msg = '') {
   <form id="lf"><label class="f">Username or email<input id="lu" autocomplete="username" autocapitalize="none" required></label>
   <label class="f">Password<input id="lp" type="password" autocomplete="current-password" required></label>
   <p class="err" id="le">${esc(msg)}</p><button class="btn block" id="lb">Sign in</button></form>
+  <div style="text-align:center;margin-top:12px"><button class="gh s" id="lforgot">${LS.get('tc_csr_reset', null) ? '🔑 Check my password reset' : 'Forgot password?'}</button></div>
   ${IN_APP ? '' : `<div class="or">or</div><button class="gbtn" id="lg"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>`}
   <p class="mute sm" style="margin-top:18px">You need internet for the first sign-in. After that, you can open the app with your PIN even offline.</p>`);
   $('lf').onsubmit = async (e) => {
@@ -99,6 +100,7 @@ function renderLogin(msg = '') {
     if (error) { $('lb').disabled = false; $('le').textContent = /invalid/i.test(error.message) ? 'Wrong username, email or password.' : error.message; return; }
     const m = await afterLogin(data.user); if (m) renderLogin(m);
   };
+  $('lforgot').onclick = () => (LS.get('tc_csr_reset', null) ? renderResetWait() : renderResetRequest());
   if ($('lg')) $('lg').onclick = async () => { if (!online()) { $('le').textContent = 'You are offline.'; return; } const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/csr/' } }); if (error) $('le').textContent = error.message; };
 }
 
@@ -151,6 +153,7 @@ async function sync(quiet = true) {
     myScripts = my.map((r) => ({ id: r.id, ...(r.data || {}) })).filter((s) => s.owner === me.uid);
     syncedAt = Date.now(); saveCache();
     await processQueue();
+    loadResetReqs();
     if (!quiet) toast('Up to date ✓');
   } catch (e) { console.error(e); if (!quiet) toast('Sync failed. Check your internet.'); }
   syncing = false; setSyncLabel(); if (unlocked) renderView();
@@ -178,6 +181,80 @@ async function processQueue() {
   if (n) toast(`${n} queued chat${n > 1 ? 's are' : ' is'} ready to review`);
 }
 
+
+/* ---------- password reset (needs the admin's approval) ---------- */
+const resetCall = async (body) => { const { data, error } = await sb.functions.invoke('csr-reset', { body }); if (error) { let m = 'Could not reach the server. Check your internet.'; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (_) {} throw new Error(m); } return data; };
+function renderResetRequest(msg = '') {
+  shell(`<h1>Forgot password?</h1><p class="mute sm" style="margin:0 0 18px">Send a reset request to the admin. When Jay Jay approves it, you can set a new password on <b>this phone</b>.</p>
+  <form id="rf"><label class="f">Your username<input id="ru" autocomplete="username" autocapitalize="none" placeholder="e.g. rizza_csr" required></label>
+  <p class="err" id="re">${esc(msg)}</p><button class="btn block" id="rb">Send reset request</button></form>
+  <div style="text-align:center;margin-top:12px"><button class="gh s" id="rback">Back to sign in</button></div>
+  <p class="mute sm" style="margin-top:18px">Signing in with an email or Google? Use Forgot password on the Torocrest system sign-in page instead.</p>`);
+  $('rback').onclick = () => renderLogin();
+  $('rf').onsubmit = async (e) => {
+    e.preventDefault(); const u = $('ru').value.trim().toLowerCase().replace('@' + USER_DOMAIN, '');
+    if (!online()) { $('re').textContent = 'You are offline. Connect to the internet first.'; return; }
+    if (u.includes('@')) { $('re').textContent = 'Email accounts: use Forgot password on the Torocrest system sign-in page.'; return; }
+    const code = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    $('rb').disabled = true; $('re').textContent = 'Sending…';
+    try { const r = await resetCall({ action: 'request', username: u, code, device: navigator.userAgent.replace(/.*?\(([^)]*)\).*/, '$1').slice(0, 100) }); LS.set('tc_csr_reset', { id: r.id, code, username: u, at: Date.now() }); renderResetWait(); }
+    catch (err) { $('rb').disabled = false; $('re').textContent = err.message; }
+  };
+}
+let resetPoll;
+function renderResetWait() {
+  const rq = LS.get('tc_csr_reset', null); if (!rq) { renderResetRequest(); return; }
+  clearInterval(resetPoll);
+  shell(`<h1>Waiting for approval</h1><p class="mute sm" style="margin:0 0 18px">Your reset request for <b>${esc(rq.username)}</b> was sent ${esc(ago(rq.at))}. Ask Jay Jay to approve it in the Torocrest CSR app (Me tab) or on the system Dashboard.</p>
+  <div class="card" style="text-align:center"><div style="font-size:34px">⏳</div><b id="rs">Checking…</b></div>
+  <button class="btn block" id="rcheck">Check again</button>
+  <div style="text-align:center;margin-top:12px"><button class="gh s" id="rcancel">Cancel request</button> <button class="gh s" id="rback">Back to sign in</button></div>`);
+  const check = async () => {
+    if (!$('rs')) { clearInterval(resetPoll); return; }
+    if (!online()) { $('rs').textContent = 'You are offline.'; return; }
+    try {
+      const r = await resetCall({ action: 'status', id: rq.id, code: rq.code });
+      if (r.status === 'approved') { clearInterval(resetPoll); renderResetNew(rq); }
+      else if (r.status === 'denied') { clearInterval(resetPoll); LS.del('tc_csr_reset'); renderResetRequest('Your request was denied. Talk to Jay Jay, then try again.'); }
+      else if (r.status === 'expired' || r.status === 'done') { clearInterval(resetPoll); LS.del('tc_csr_reset'); renderResetRequest('That request expired. Send a new one.'); }
+      else if ($('rs')) $('rs').textContent = 'Not approved yet. This page checks every 10 seconds.';
+    } catch (e) { if ($('rs')) $('rs').textContent = e.message; }
+  };
+  $('rcheck').onclick = check; $('rback').onclick = () => { clearInterval(resetPoll); renderLogin(); };
+  $('rcancel').onclick = () => { clearInterval(resetPoll); LS.del('tc_csr_reset'); renderLogin(); };
+  check(); resetPoll = setInterval(check, 10000);
+}
+function renderResetNew(rq) {
+  shell(`<h1>Approved ✓</h1><p class="mute sm" style="margin:0 0 18px">Choose a new password for <b>${esc(rq.username)}</b>. Only you will know it.</p>
+  <form id="nf"><label class="f">New password<input id="n1" type="password" autocomplete="new-password" required></label>
+  <label class="f">Type it again<input id="n2" type="password" autocomplete="new-password" required></label>
+  <p class="err" id="ne"></p><button class="btn block" id="nb">Save new password</button></form>`);
+  $('nf').onsubmit = async (e) => {
+    e.preventDefault(); const a = $('n1').value, b2 = $('n2').value;
+    if (a.length < 8) { $('ne').textContent = 'Use at least 8 characters.'; return; }
+    if (a !== b2) { $('ne').textContent = 'The passwords do not match.'; return; }
+    $('nb').disabled = true; $('ne').textContent = 'Saving…';
+    try { await resetCall({ action: 'complete', id: rq.id, code: rq.code, password: a }); LS.del('tc_csr_reset'); renderLogin(); $('lu').value = rq.username; toast('Password changed ✓ Sign in with your new password.'); }
+    catch (err) { $('nb').disabled = false; $('ne').textContent = err.message; }
+  };
+}
+
+/* ---------- admin: approve reset requests ---------- */
+let resetReqs = [], isOwner = LS.get('tc_csr_owner', false);
+async function loadResetReqs() {
+  if (!online() || !(await hasSession())) return;
+  try { const r = await resetCall({ action: 'list' }); resetReqs = r.requests || []; isOwner = true; }
+  catch (_) { resetReqs = []; isOwner = false; }
+  LS.set('tc_csr_owner', isOwner);
+  if (unlocked) { badges(); if (view === 'more') renderMore(); }
+}
+async function decideReset(id, approve) {
+  const r = resetReqs.find((x) => x.id === id); if (!r) return;
+  if (!confirm(approve ? `Approve the password reset for ${r.username}? Only the phone that sent the request can then set a new password.` : `Deny the password reset for ${r.username}?`)) return;
+  try { await resetCall({ action: 'decide', id, approve }); toast(approve ? 'Approved ✓' : 'Denied'); } catch (e) { toast(e.message); }
+  loadResetReqs();
+}
+
 /* ---------- main layout ---------- */
 function renderMain() {
   $('root').innerHTML = `<div id="app"><div id="view"></div></div>
@@ -187,12 +264,12 @@ function renderMain() {
   $('root').querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); };
   renderView();
 }
-function go(v) { view = v; document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === v)); renderView(); window.scrollTo(0, 0); }
+function go(v) { view = v; if (v === 'more') loadResetReqs(); document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === v)); renderView(); window.scrollTo(0, 0); }
 const mine = () => threads.filter((t) => t.csr && t.csr.uid === me.uid);
 const needsFU = (t) => !['won', 'lost'].includes(t.status) && Date.now() - (t.updatedAt || 0) > FU_DAYS * 864e5;
 function badges() {
   const set = (k, n) => { const b = $('b_' + k); if (!b) return; b.textContent = n; b.classList.toggle('hide', !n); };
-  set('paste', drafts.length + queue.length); set('clients', mine().filter(needsFU).length);
+  set('paste', drafts.length + queue.length); set('clients', mine().filter(needsFU).length); set('more', resetReqs.filter((r) => r.status === 'pending').length);
 }
 function renderView() {
   if (!$('view')) return;
@@ -400,11 +477,14 @@ function renderMore() {
   <label class="f" style="margin:14px 0 0">Display name<div class="row" style="gap:8px"><input id="mName" value="${esc(me.name)}" maxlength="30"><button class="gh" id="mNameB">Save</button></div></label></div>
   <div class="card"><h2>My numbers</h2><div class="stats" style="margin:0">${[['Clients', mine().length], ['Won', mine().filter((t) => t.status === 'won').length], ['Follow up', mine().filter(needsFU).length]].map(([l, n]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('')}</div></div>
   ${standalone || IN_APP ? '' : `<div class="card"><h2>Install the app</h2>${installEvt ? '<button class="btn block" id="mInstall">Install Torocrest CSR</button>' : ios ? '<p class="sm" style="margin:0">On iPhone: open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</p>' : '<p class="sm" style="margin:0">On Android: open the Chrome menu <b>⋮</b>, then tap <b>Install app</b> or <b>Add to Home screen</b>.</p>'}</div>`}
+  ${isOwner ? `<div class="card"><h2>Password reset requests</h2>${resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).length ? resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).map((r) => `<div class="client" style="cursor:default"><div class="av" style="background:${colorOf(r.username)}">${esc(initials(r.username))}</div><div class="t"><b>${esc(r.username)}</b><p>${esc(ago(Date.parse(r.created_at)))}${r.device ? ' · ' + esc(r.device) : ''}</p></div>${r.status === 'pending' ? `<div style="display:grid;gap:6px"><button class="btn" style="min-height:34px;padding:6px 12px;font-size:13px" data-ap="${esc(r.id)}">Approve</button><button class="gh s danger" data-dn="${esc(r.id)}">Deny</button></div>` : '<span class="tag t-won">Approved</span>'}</div>`).join('') : '<p class="mute sm" style="margin:0">No requests right now.</p>'}<p class="mute sm" style="margin:10px 0 0">Only approve a request you know your teammate sent. After approval, only the phone that asked can set the new password (valid for 24 hours).</p></div>` : ''}
   <div class="card"><h2>Security</h2><div style="display:grid;gap:8px"><button class="gh" id="mLock">🔒 Lock now</button><button class="gh" id="mPin">🔢 Change PIN</button><button class="gh" id="mSync">⟳ Sync now</button><button class="gh danger" id="mOut">Sign out and clear this phone</button></div>
   <p class="mute sm" style="margin:12px 0 0">The app locks after ${LOCK_AFTER / 60000} minutes away. Your PIN stays on this phone only. Sign out if you lose the phone or hand it to someone else.</p></div>
-  <p class="mute sm" style="text-align:center">Torocrest CSR · v2 · <span id="syncL"></span></p>`;
+  <p class="mute sm" style="text-align:center">Torocrest CSR · v3 · <span id="syncL"></span></p>`;
   setSyncLabel();
   $('mNameB').onclick = () => { const n = $('mName').value.trim(); if (!n) return; me.name = n; LS.set('tc_csr_me', me); toast('Name saved ✓'); renderMore(); };
+  $('view').querySelectorAll('[data-ap]').forEach((b) => (b.onclick = () => decideReset(b.dataset.ap, true)));
+  $('view').querySelectorAll('[data-dn]').forEach((b) => (b.onclick = () => decideReset(b.dataset.dn, false)));
   $('mLock').onclick = () => renderLock();
   $('mPin').onclick = () => renderPinSetup(true);
   $('mSync').onclick = () => (online() ? sync(false) : toast('You are offline.'));
