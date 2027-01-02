@@ -55,7 +55,7 @@ function loadLocal() {
 const saveCache = () => LS.set(K('cache'), { threads, teamScripts, myScripts, at: syncedAt });
 const saveDrafts = () => LS.set(K('drafts'), drafts);
 const saveQueue = () => { if (!LS.set(K('queue'), queue)) { toast('Phone storage is full. Remove screenshots and try again.'); return false; } return true; };
-const slim = (id, d) => ({ id, name: d.name || 'Client', status: d.status || 'new', brief: d.brief || {}, summary: d.summary || '', nextStep: d.nextStep || '', package: d.package || '', csr: d.csr || null, history: (d.history || []).slice(-30), source: d.source || '', page: d.page || '', updatedAt: d.updatedAt || 0, createdAt: d.createdAt || 0, lastMsg: ((d.messages || []).slice(-1)[0] || {}).text || '' });
+const slim = (id, d) => ({ id, name: d.name || 'Client', status: d.status || 'new', brief: d.brief || {}, summary: d.summary || '', nextStep: d.nextStep || '', package: d.package || '', offer: d.offer || null, csr: d.csr || null, history: (d.history || []).slice(-30), source: d.source || '', page: d.page || '', updatedAt: d.updatedAt || 0, createdAt: d.createdAt || 0, lastMsg: ((d.messages || []).slice(-1)[0] || {}).text || '' });
 
 /* ---------- PIN (PBKDF2, stored only on this phone) ---------- */
 async function hashPin(pin, salt) {
@@ -164,7 +164,7 @@ async function callBrief(payload) {
   const { data, error } = await sb.functions.invoke('csr-brief', { body: payload });
   if (error) { let m = 'Could not reach Gemini. Try again.'; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (_) {} throw new Error(m); }
   if (!data || !data.ok) throw new Error((data && data.error) || 'Gemini could not read this chat.');
-  return data.brief;
+  return { ...data.brief, offer: data.offer || null };
 }
 const existingFor = (id) => { const t = threads.find((x) => x.id === id); return t ? { name: t.name, brief: t.brief, summary: t.summary } : null; };
 async function processQueue() {
@@ -359,6 +359,26 @@ function openNewClient() {
   };
 }
 
+
+/* ---------- Gemini sales help: services, quote, spiels ---------- */
+const peso = (n) => (n < 0 ? '−₱' : '₱') + Math.abs(Math.round(n)).toLocaleString('en-PH');
+const quoteText = (name, o) => { const q = o.quote; return [`Quotation for ${name}`, ...q.items.map((i) => `• ${i.label}: ${peso(i.price)}`), `Total: ${peso(q.total)}`, `50% down payment: ${peso(q.down)} · balance on completion`, q.delivery ? `Delivery: ${q.delivery}` : '', q.carePlan ? 'Optional care plan: from ₱800/month' : '', 'Base prices. Final price is confirmed after a free 15-minute consultation.'].filter(Boolean).join('\n'); };
+function offerHTML(o, name) {
+  if (!o || !o.quote) return '';
+  const q = o.quote;
+  return `<div class="card" style="border-color:#6B4A14"><h2>💡 What to offer</h2>${(o.services || []).map((x) => `<div style="margin-bottom:10px"><b>${esc(x.name)}</b><div class="mute sm">${esc(x.why)}</div></div>`).join('')}</div>
+  <div class="card"><div class="row"><h2 style="margin:0;flex:1">🧾 Quotation (base price)</h2><button class="gh s" data-cq>📋 Copy</button></div>
+  <div style="margin-top:10px">${q.items.map((i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(i.label)}</span><b>${peso(i.price)}</b></div>`).join('')}
+  <div class="row" style="padding:10px 0 2px"><b style="flex:1">Total</b><b style="font-size:20px;color:var(--accent)">${peso(q.total)}</b></div>
+  <div class="mute sm">50% down: ${peso(q.down)}${q.delivery ? ' · ' + esc(q.delivery) : ''}${q.carePlan ? ' · Care plan from ₱800/mo' : ''}</div>${o.quoteNote ? `<p class="sm" style="margin:8px 0 0">📝 ${esc(o.quoteNote)}</p>` : ''}</div></div>
+  ${(o.spiels || []).length ? `<div class="card"><h2>💬 Spiels to hook the client</h2>${o.spiels.map((x, i) => `<div style="margin-bottom:12px"><div class="row"><span class="tag t-brief" style="flex:none">${esc(x.when)}</span><span class="sp"></span><button class="gh s" data-cs="${i}">📋 Copy</button></div><p style="margin:6px 0 0;white-space:pre-wrap">${esc(x.say)}</p></div>`).join('')}</div>` : ''}`;
+}
+function wireOffer(root, o, name) {
+  if (!o || !o.quote) return;
+  const cq = root.querySelector('[data-cq]'); if (cq) cq.onclick = () => copyText(quoteText(name, o));
+  root.querySelectorAll('[data-cs]').forEach((b) => (b.onclick = () => copyText(o.spiels[+b.dataset.cs].say)));
+}
+
 /* ---------- review & save ---------- */
 function openReview(d) {
   if (!d) return;
@@ -367,6 +387,7 @@ function openReview(d) {
   const el = document.createElement('div'); el.className = 'sheet';
   el.innerHTML = `<div class="box" role="dialog" aria-label="Review brief"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">${ex ? 'Update ' + esc(ex.name) : 'New client brief'}</h2><span class="sp"></span><button class="gh s" data-x>Close</button></div>
   <p class="mute sm" style="margin:0 0 14px">Check what Gemini found. Fix anything wrong, then save it to the system.</p>
+  ${offerHTML(b.offer, b.name)}${b.offer ? '<h2 style="margin:18px 0 10px">📋 Client brief</h2>' : ''}
   ${F('rName', 'Full name', b.name)}${F('rBiz', 'Business / company', b.biz)}${F('rType', 'Type of business', b.bizType)}${F('rNeeds', 'What they want made', b.needs, 1)}
   ${F('rContact', 'Contact number / email', b.contact)}${F('rBudget', 'Budget', b.budget)}${F('rDeadline', 'Deadline', b.deadline)}${F('rLoc', 'Location', b.location)}
   ${F('rQ', 'Questions to answer', b.questions, 1)}${F('rSum', 'Summary', b.summary, 1)}${F('rNext', 'Next step', b.nextStep)}${F('rPkg', 'Suggested package', b.package)}
@@ -374,6 +395,7 @@ function openReview(d) {
   ${b.ind && b.ind.length ? `<p class="mute sm">Industry: ${esc(b.ind.map((i) => IND[i] || i).join(', '))}</p>` : ''}
   <div class="row" style="gap:8px;margin-top:8px"><button class="gh danger" data-del>Discard</button><button class="btn" style="flex:1" data-save>${ex ? 'Update client' : 'Save to system'}</button></div></div>`;
   document.body.appendChild(el);
+  wireOffer(el, b.offer, b.name);
   const close = () => el.remove();
   el.onclick = (e) => { if (e.target === el || e.target.closest('[data-x]')) close(); };
   el.querySelector('[data-del]').onclick = () => { if (!confirm('Discard this brief?')) return; drafts = drafts.filter((x) => x.id !== d.id); saveDrafts(); close(); renderView(); };
@@ -388,6 +410,7 @@ function openReview(d) {
 }
 async function saveThread(d, b) {
   const now = Date.now();
+  if (b.offer && b.offer.quote) b.package = b.offer.quote.items[0].label + ' · ' + peso(b.offer.quote.total);
   const notes = [b.bizType && 'Business type: ' + b.bizType, b.needs && 'Wants: ' + b.needs, b.questions && 'Questions: ' + b.questions, b.nextStep && 'Next step: ' + b.nextStep, b.package && 'Suggested package: ' + b.package].filter(Boolean).join('\n');
   const brief = { biz: b.biz, bizType: b.bizType, needs: b.needs, budget: b.budget, deadline: b.deadline, contact: b.contact, loc: b.location, questions: b.questions, notes, ind: b.ind || [], sty: b.sty || [], feat: b.feat || [], indOverride: (b.ind || [])[0] || '' };
   const msgText = d.manual ? `📝 Client added by ${me.name} (CSR app):\n${d.text}` : `📋 Chat pasted by ${me.name} (CSR app)${d.imgCount ? ` · ${d.imgCount} screenshot(s)` : ''}:\n${d.text || b.summary}`;
@@ -398,10 +421,10 @@ async function saveThread(d, b) {
     if (error) throw error;
     const old = (data && data.data) || {};
     const keep = Object.fromEntries(Object.entries(brief).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
-    doc = { ...old, name: b.name || old.name, status: b.status || old.status, brief: { ...(old.brief || {}), ...keep }, summary: b.summary, nextStep: b.nextStep, package: b.package || old.package || '', messages: [...(old.messages || []), { from: 'client', text: msgText, at: now }], history: [...(old.history || []), hist], csr: old.csr || { uid: me.uid, name: me.name }, updatedAt: now };
+    doc = { ...old, name: b.name || old.name, status: b.status || old.status, brief: { ...(old.brief || {}), ...keep }, summary: b.summary, nextStep: b.nextStep, package: b.package || old.package || '', offer: b.offer || old.offer || null, messages: [...(old.messages || []), { from: 'client', text: msgText, at: now }], history: [...(old.history || []), hist], csr: old.csr || { uid: me.uid, name: me.name }, updatedAt: now };
   } else {
     id = uid36('c');
-    doc = { name: b.name, page: '', status: b.status, source: 'csr', messages: [{ from: 'client', text: msgText, at: now }], brief, summary: b.summary, nextStep: b.nextStep, package: b.package, csr: { uid: me.uid, name: me.name }, history: [hist], createdAt: now, updatedAt: now };
+    doc = { name: b.name, page: '', status: b.status, source: 'csr', messages: [{ from: 'client', text: msgText, at: now }], brief, summary: b.summary, nextStep: b.nextStep, package: b.package, offer: b.offer || null, csr: { uid: me.uid, name: me.name }, history: [hist], createdAt: now, updatedAt: now };
   }
   if (doc.status === 'won' && !doc.wonAt) doc.wonAt = now;
   const { error } = await sb.from('bw_docs').upsert({ collection: 'threads', id, data: doc }, { onConflict: 'collection,id' });
@@ -435,12 +458,14 @@ function openClient(id) {
   ${t.nextStep ? `<div class="banner" style="background:#123F3A;border-color:#1E6B61;color:#9FF5E3">👉 Next step: ${esc(t.nextStep)}</div>` : ''}
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px">${phone ? `<a class="gh s" href="tel:${esc(phone.replace(/[\s-]/g, ''))}">📞 Call</a>` : ''}${b.contact ? '<button class="gh s" data-copyc>📋 Copy contact</button>' : ''}<button class="gh s" data-copyb>📋 Copy brief</button><button class="btn" style="min-height:36px;padding:7px 14px;font-size:13px" data-more>➕ Paste new chat</button></div>
   ${rows.length ? `<div class="card"><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>` : ''}
+  ${offerHTML(t.offer, t.name)}
   ${t.summary ? `<div class="card"><h2>Summary</h2><p style="margin:0">${esc(t.summary)}</p></div>` : ''}
   <div class="card"><h2>History</h2>${(t.history || []).length ? `<div class="tl">${[...t.history].reverse().map((h) => `<div class="it"><small>${esc(fmtDate(h.at))} · ${esc(h.by || '')}${h.status ? ' · ' + esc(SN[h.status] || h.status) : ''}</small><div>${esc(h.summary || h.note || '')}</div></div>`).join('')}</div>` : `<p class="mute sm" style="margin:0">${t.lastMsg ? 'Last message: ' + esc(t.lastMsg.slice(0, 200)) : 'No history yet.'}</p>`}
   <div class="row" style="gap:8px;margin-top:10px"><input id="cNote" placeholder="Add a note (e.g. Called, will pay Friday)"><button class="gh" data-note>Add</button></div></div></div>`;
   document.body.appendChild(el);
   const close = () => el.remove();
   el.onclick = (e) => { if (e.target === el || e.target.closest('[data-x]')) close(); };
+  wireOffer(el, t.offer, t.name);
   const q = (s) => el.querySelector(s);
   q('[data-copyb]').onclick = () => copyText([`Client: ${t.name}`, ...rows.map(([k, v]) => `${k}: ${v}`), t.summary && `Summary: ${t.summary}`, `Status: ${SN[t.status] || t.status}`].filter(Boolean).join('\n'));
   if (q('[data-copyc]')) q('[data-copyc]').onclick = () => copyText(b.contact);
@@ -511,7 +536,7 @@ function renderMore() {
   ${isOwner ? `<div class="card"><h2>Password reset requests</h2>${resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).length ? resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).map((r) => `<div class="client" style="cursor:default"><div class="av" style="background:${colorOf(r.username)}">${esc(initials(r.username))}</div><div class="t"><b>${esc(r.username)}</b><p>${esc(ago(Date.parse(r.created_at)))}${r.device ? ' · ' + esc(r.device) : ''}</p></div>${r.status === 'pending' ? `<div style="display:grid;gap:6px"><button class="btn" style="min-height:34px;padding:6px 12px;font-size:13px" data-ap="${esc(r.id)}">Approve</button><button class="gh s danger" data-dn="${esc(r.id)}">Deny</button></div>` : '<span class="tag t-won">Approved</span>'}</div>`).join('') : '<p class="mute sm" style="margin:0">No requests right now.</p>'}<p class="mute sm" style="margin:10px 0 0">Only approve a request you know your teammate sent. After approval, only the phone that asked can set the new password (valid for 24 hours).</p></div>` : ''}
   <div class="card"><h2>Security</h2><div style="display:grid;gap:8px"><button class="gh" id="mLock">🔒 Lock now</button><button class="gh" id="mPin">🔢 Change PIN</button><button class="gh" id="mSync">⟳ Sync now</button><button class="gh danger" id="mOut">Sign out and clear this phone</button></div>
   <p class="mute sm" style="margin:12px 0 0">The app locks after ${LOCK_AFTER / 60000} minutes away. Your PIN stays on this phone only. Sign out if you lose the phone or hand it to someone else.</p></div>
-  <p class="mute sm" style="text-align:center">Torocrest CSR · v6 · <span id="syncL"></span></p>`;
+  <p class="mute sm" style="text-align:center">Torocrest CSR · v7 · <span id="syncL"></span></p>`;
   setSyncLabel();
   $('mNameB').onclick = () => { const n = $('mName').value.trim(); if (!n) return; me.name = n; LS.set('tc_csr_me', me); toast('Name saved ✓'); renderMore(); };
   $('view').querySelectorAll('[data-ap]').forEach((b) => (b.onclick = () => decideReset(b.dataset.ap, true)));
