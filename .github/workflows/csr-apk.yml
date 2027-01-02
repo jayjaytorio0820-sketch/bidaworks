@@ -15,7 +15,9 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
-      - uses: android-actions/setup-android@v3
+      - name: Check Android SDK
+        run: |
+          { echo "ANDROID_HOME=$ANDROID_HOME"; ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools; java -version; node -v; } 2>&1 | tee build.log
       - name: Build web files and Android project
         working-directory: apk
         run: |
