@@ -1,0 +1,7 @@
+{
+  "appId": "studio.torocrest.csr",
+  "appName": "Torocrest CSR",
+  "webDir": "www",
+  "backgroundColor": "#0B0E1F",
+  "android": { "allowMixedContent": false, "captureInput": true }
+}

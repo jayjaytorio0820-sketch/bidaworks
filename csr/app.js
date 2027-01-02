@@ -45,6 +45,7 @@ let me = LS.get('tc_csr_me', null); // {uid,email,name}
 let view = 'paste', clientScope = 'mine', clientFilter = 'all', clientQuery = '', scriptTab = 'mine', scriptQuery = '';
 let threads = [], teamScripts = [], myScripts = [], drafts = [], queue = [], syncedAt = 0;
 let pasteImgs = [], pasteFor = '', pasteText = '', busy = false, hiddenAt = 0, unlocked = false, installEvt = null;
+const IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const K = (s) => `tc_csr_${s}_${me && me.uid}`;
 function loadLocal() {
   const c = LS.get(K('cache'), {});
@@ -88,7 +89,7 @@ function renderLogin(msg = '') {
   <form id="lf"><label class="f">Username or email<input id="lu" autocomplete="username" autocapitalize="none" required></label>
   <label class="f">Password<input id="lp" type="password" autocomplete="current-password" required></label>
   <p class="err" id="le">${esc(msg)}</p><button class="btn block" id="lb">Sign in</button></form>
-  <div class="or">or</div><button class="gbtn" id="lg"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+  ${IN_APP ? '' : `<div class="or">or</div><button class="gbtn" id="lg"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>`}
   <p class="mute sm" style="margin-top:18px">You need internet for the first sign-in. After that, you can open the app with your PIN even offline.</p>`);
   $('lf').onsubmit = async (e) => {
     e.preventDefault(); if (!online()) { $('le').textContent = 'You are offline. Connect to the internet for the first sign-in.'; return; }
@@ -98,7 +99,7 @@ function renderLogin(msg = '') {
     if (error) { $('lb').disabled = false; $('le').textContent = /invalid/i.test(error.message) ? 'Wrong username, email or password.' : error.message; return; }
     const m = await afterLogin(data.user); if (m) renderLogin(m);
   };
-  $('lg').onclick = async () => { if (!online()) { $('le').textContent = 'You are offline.'; return; } const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/csr/' } }); if (error) $('le').textContent = error.message; };
+  if ($('lg')) $('lg').onclick = async () => { if (!online()) { $('le').textContent = 'You are offline.'; return; } const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/csr/' } }); if (error) $('le').textContent = error.message; };
 }
 
 function pinPad(title, sub, onDone, extra = '') {
@@ -398,10 +399,10 @@ function renderMore() {
   <div class="card"><div class="row"><div class="av" style="background:${colorOf(me.name)}">${esc(initials(me.name))}</div><div style="flex:1;min-width:0"><b>${esc(me.name)}</b><p class="mute sm" style="margin:0;overflow:hidden;text-overflow:ellipsis">${esc((me.email || '').replace('@' + USER_DOMAIN, ''))}</p></div></div>
   <label class="f" style="margin:14px 0 0">Display name<div class="row" style="gap:8px"><input id="mName" value="${esc(me.name)}" maxlength="30"><button class="gh" id="mNameB">Save</button></div></label></div>
   <div class="card"><h2>My numbers</h2><div class="stats" style="margin:0">${[['Clients', mine().length], ['Won', mine().filter((t) => t.status === 'won').length], ['Follow up', mine().filter(needsFU).length]].map(([l, n]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('')}</div></div>
-  ${standalone ? '' : `<div class="card"><h2>Install the app</h2>${installEvt ? '<button class="btn block" id="mInstall">Install Torocrest CSR</button>' : ios ? '<p class="sm" style="margin:0">On iPhone: open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</p>' : '<p class="sm" style="margin:0">On Android: open the Chrome menu <b>⋮</b>, then tap <b>Install app</b> or <b>Add to Home screen</b>.</p>'}</div>`}
+  ${standalone || IN_APP ? '' : `<div class="card"><h2>Install the app</h2>${installEvt ? '<button class="btn block" id="mInstall">Install Torocrest CSR</button>' : ios ? '<p class="sm" style="margin:0">On iPhone: open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</p>' : '<p class="sm" style="margin:0">On Android: open the Chrome menu <b>⋮</b>, then tap <b>Install app</b> or <b>Add to Home screen</b>.</p>'}</div>`}
   <div class="card"><h2>Security</h2><div style="display:grid;gap:8px"><button class="gh" id="mLock">🔒 Lock now</button><button class="gh" id="mPin">🔢 Change PIN</button><button class="gh" id="mSync">⟳ Sync now</button><button class="gh danger" id="mOut">Sign out and clear this phone</button></div>
   <p class="mute sm" style="margin:12px 0 0">The app locks after ${LOCK_AFTER / 60000} minutes away. Your PIN stays on this phone only. Sign out if you lose the phone or hand it to someone else.</p></div>
-  <p class="mute sm" style="text-align:center">Torocrest CSR · v1 · <span id="syncL"></span></p>`;
+  <p class="mute sm" style="text-align:center">Torocrest CSR · v2 · <span id="syncL"></span></p>`;
   setSyncLabel();
   $('mNameB').onclick = () => { const n = $('mName').value.trim(); if (!n) return; me.name = n; LS.set('tc_csr_me', me); toast('Name saved ✓'); renderMore(); };
   $('mLock').onclick = () => renderLock();
@@ -421,7 +422,7 @@ document.addEventListener('visibilitychange', () => {
   else if (hiddenAt && Date.now() - hiddenAt > LOCK_AFTER) { document.querySelectorAll('.sheet').forEach((s) => s.remove()); renderLock(); }
   else sync();
 });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!IN_APP && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 (async function boot() {
   const returning = /[?&]code=/.test(location.search);
