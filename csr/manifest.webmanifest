@@ -1,0 +1,16 @@
+{
+  "name": "Torocrest CSR",
+  "short_name": "Torocrest CSR",
+  "description": "Paste a client chat, let Gemini write the brief, and keep your client records.",
+  "start_url": "/csr/",
+  "scope": "/csr/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0E1F",
+  "theme_color": "#0F1226",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
