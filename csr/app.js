@@ -37,6 +37,7 @@ const ICON = {
   paste: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 13h6M9 17h4"/></svg>',
   clients: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   scripts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>',
+  ask: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 1.9 1.9.8-1.9.8L19 20.4l-.8-1.9-1.9-.8 1.9-.8z"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
 };
 
@@ -79,7 +80,7 @@ async function afterLogin(user) {
 }
 async function logout(wipe = true) {
   try { await sb.auth.signOut(); } catch (_) {}
-  if (me && wipe) ['cache', 'drafts', 'queue', 'pin'].forEach((s) => LS.del(K(s)));
+  if (me && wipe) ['cache', 'drafts', 'queue', 'pin', 'ask'].forEach((s) => LS.del(K(s)));
   LS.del('tc_csr_me'); me = null; unlocked = false; threads = []; drafts = []; queue = []; renderLogin();
 }
 
@@ -259,7 +260,7 @@ async function decideReset(id, approve) {
 function renderMain() {
   $('root').innerHTML = `<div id="app"><div id="view"></div></div>
   <nav class="tabs" aria-label="Main"><div class="in">
-  ${[['paste', 'Paste Chat'], ['clients', 'Clients'], ['scripts', 'Scripts'], ['more', 'Me']].map(([k, l]) => `<button data-tab="${k}" class="${view === k ? 'on' : ''}" aria-label="${l}">${ICON[k]}<span>${l}</span><em class="badge hide" id="b_${k}"></em></button>`).join('')}
+  ${[['paste', 'Paste Chat'], ['clients', 'Clients'], ['ask', 'Ask AI'], ['scripts', 'Scripts'], ['more', 'Me']].map(([k, l]) => `<button data-tab="${k}" class="${view === k ? 'on' : ''}" aria-label="${l}">${ICON[k]}<span>${l}</span><em class="badge hide" id="b_${k}"></em></button>`).join('')}
   </div></nav>`;
   $('root').querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); };
   renderView();
@@ -273,7 +274,7 @@ function badges() {
 }
 function renderView() {
   if (!$('view')) return;
-  ({ paste: renderPaste, clients: renderClients, scripts: renderScripts, more: renderMore })[view]();
+  ({ paste: renderPaste, clients: renderClients, ask: renderAsk, scripts: renderScripts, more: renderMore })[view]();
   badges();
 }
 const offBanner = () => (online() ? '' : '<div class="banner">📴 You are offline. You can still view clients, copy scripts and queue pasted chats. Gemini will read them when you are back online.</div>');
@@ -483,6 +484,50 @@ async function patchThread(t, fn) {
   } catch (e) { console.error(e); toast('Save failed. Check your internet or sign in again.'); return false; }
 }
 
+
+/* ---------- Ask AI (Gemini answers questions about Torocrest) ---------- */
+let askBusy = false, askDraft = '';
+const askLog = () => LS.get(K('ask'), []);
+const saveAsk = (l) => LS.set(K('ask'), l.slice(-40));
+const SUGGEST = ['Magkano ang website na may online ordering?', 'What does the client need to give us for a booking system?', 'Ano ang kasama sa ₱999 landing page?', 'Paano ang payment terms natin?', 'Gaano katagal gawin ang online store?', 'Ano ang pagkakaiba ng Enhanced at Admin Panel?'];
+function replyPart(t) { const i = t.search(/reply to client:/i); return i < 0 ? '' : t.slice(i).replace(/^reply to client:\s*/i, '').trim(); }
+function renderAsk() {
+  const log = askLog();
+  $('view').innerHTML = `<div class="top"><div><h1>Ask AI</h1><p class="mute sm" style="margin:2px 0 0">Ask about Torocrest services, prices and requirements.</p></div><span class="sp"></span>${log.length ? '<button class="gh s" id="aNew" style="white-space:nowrap">New chat</button>' : ''}</div>
+  ${offBanner()}
+  <div id="aLog" style="padding-bottom:120px">${log.length ? log.map((m, i) => m.role === 'user'
+    ? `<div style="display:flex;justify-content:flex-end;margin:10px 0"><div style="background:linear-gradient(135deg,var(--accent),var(--accent2));color:#1B0F05;font-weight:500;padding:10px 14px;border-radius:18px 18px 4px 18px;max-width:85%;white-space:pre-wrap">${esc(m.text)}</div></div>`
+    : `<div style="margin:10px 0"><div class="card" style="margin:0;border-radius:18px 18px 18px 4px;white-space:pre-wrap;${m.err ? 'border-color:var(--bad)' : ''}">${esc(m.text)}</div>${m.err ? '' : `<div class="row" style="gap:6px;margin-top:6px"><button class="gh s" data-ac="${i}">📋 Copy</button>${replyPart(m.text) ? `<button class="gh s" data-ar="${i}">💬 Copy reply to client</button>` : ''}</div>`}</div>`).join('')
+    : `<div class="card"><p style="margin:0 0 10px">👋 Hi ${esc(me.name)}! Ask me anything about Torocrest: packages, prices, what's included, what the client needs to provide, payment terms and timelines.</p><p class="mute sm" style="margin:0 0 10px">Try one:</p><div style="display:grid;gap:8px">${SUGGEST.map((q) => `<button class="gh" style="justify-content:flex-start;text-align:left" data-sg="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`}
+  ${askBusy ? '<div class="card" style="border-radius:18px 18px 18px 4px;display:inline-flex;gap:10px;align-items:center"><span class="loading" style="border-color:#F5A63A55;border-top-color:#F5A63A"></span> Gemini is thinking…</div>' : ''}</div>
+  <form id="aF" style="position:fixed;left:0;right:0;bottom:calc(var(--safe-b) + 66px);padding:10px 16px;background:linear-gradient(transparent,var(--bg) 30%);z-index:15"><div class="row" style="max-width:608px;margin:0 auto;gap:8px;align-items:flex-end">
+  <textarea id="aQ" rows="1" placeholder="Ask about services, prices, requirements…" style="min-height:48px;max-height:140px;resize:none">${esc(askDraft)}</textarea><button class="btn" id="aS" style="min-width:64px" ${askBusy ? 'disabled' : ''} aria-label="Send">Send</button></div></form>`;
+  const L = askLog();
+  $('view').querySelectorAll('[data-sg]').forEach((b) => (b.onclick = () => sendAsk(b.dataset.sg)));
+  $('view').querySelectorAll('[data-ac]').forEach((b) => (b.onclick = () => copyText(L[+b.dataset.ac].text)));
+  $('view').querySelectorAll('[data-ar]').forEach((b) => (b.onclick = () => copyText(replyPart(L[+b.dataset.ar].text))));
+  if ($('aNew')) $('aNew').onclick = () => { if (confirm('Start a new chat? This clears the current conversation.')) { saveAsk([]); renderAsk(); } };
+  const q = $('aQ'); const grow = () => { q.style.height = 'auto'; q.style.height = Math.min(140, q.scrollHeight) + 'px'; }; grow();
+  q.oninput = () => { askDraft = q.value; grow(); };
+  q.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !/Android|iPhone|iPad/i.test(navigator.userAgent)) { e.preventDefault(); $('aF').requestSubmit(); } };
+  $('aF').onsubmit = (e) => { e.preventDefault(); sendAsk(q.value); };
+  window.scrollTo(0, document.body.scrollHeight);
+}
+async function sendAsk(text) {
+  text = String(text || '').trim(); if (!text || askBusy) return;
+  if (!online()) { toast('You are offline. Ask AI needs internet.'); return; }
+  if (!(await hasSession())) { toast('Please sign in again first.'); return; }
+  const log = askLog(); log.push({ role: 'user', text, at: Date.now() }); saveAsk(log);
+  askDraft = ''; askBusy = true; if (view === 'ask') renderAsk();
+  try {
+    const { data, error } = await sb.functions.invoke('csr-ask', { body: { messages: log.filter((m) => !m.err).map((m) => ({ role: m.role, text: m.text })) } });
+    if (error) { let m = 'Could not reach Gemini. Try again.'; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (_) {} throw new Error(m); }
+    if (!data || !data.ok) throw new Error((data && data.error) || 'No answer. Try again.');
+    log.push({ role: 'model', text: data.reply, at: Date.now() });
+  } catch (e) { log.push({ role: 'model', text: '⚠️ ' + e.message, err: true, at: Date.now() }); }
+  saveAsk(log); askBusy = false; if (view === 'ask') renderAsk();
+}
+
 /* ---------- Scripts ---------- */
 function renderScripts() {
   const list = (scriptTab === 'mine' ? myScripts : teamScripts).filter((s) => !scriptQuery || (s.title + ' ' + s.text + ' ' + (s.cat || '')).toLowerCase().includes(scriptQuery.toLowerCase())).sort((a, b) => (a.order ?? a.createdAt ?? 0) - (b.order ?? b.createdAt ?? 0));
@@ -536,7 +581,7 @@ function renderMore() {
   ${isOwner ? `<div class="card"><h2>Password reset requests</h2>${resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).length ? resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).map((r) => `<div class="client" style="cursor:default"><div class="av" style="background:${colorOf(r.username)}">${esc(initials(r.username))}</div><div class="t"><b>${esc(r.username)}</b><p>${esc(ago(Date.parse(r.created_at)))}${r.device ? ' · ' + esc(r.device) : ''}</p></div>${r.status === 'pending' ? `<div style="display:grid;gap:6px"><button class="btn" style="min-height:34px;padding:6px 12px;font-size:13px" data-ap="${esc(r.id)}">Approve</button><button class="gh s danger" data-dn="${esc(r.id)}">Deny</button></div>` : '<span class="tag t-won">Approved</span>'}</div>`).join('') : '<p class="mute sm" style="margin:0">No requests right now.</p>'}<p class="mute sm" style="margin:10px 0 0">Only approve a request you know your teammate sent. After approval, only the phone that asked can set the new password (valid for 24 hours).</p></div>` : ''}
   <div class="card"><h2>Security</h2><div style="display:grid;gap:8px"><button class="gh" id="mLock">🔒 Lock now</button><button class="gh" id="mPin">🔢 Change PIN</button><button class="gh" id="mSync">⟳ Sync now</button><button class="gh danger" id="mOut">Sign out and clear this phone</button></div>
   <p class="mute sm" style="margin:12px 0 0">The app locks after ${LOCK_AFTER / 60000} minutes away. Your PIN stays on this phone only. Sign out if you lose the phone or hand it to someone else.</p></div>
-  <p class="mute sm" style="text-align:center">Torocrest CSR · v7 · <span id="syncL"></span></p>`;
+  <p class="mute sm" style="text-align:center">Torocrest CSR · v8 · <span id="syncL"></span></p>`;
   setSyncLabel();
   $('mNameB').onclick = () => { const n = $('mName').value.trim(); if (!n) return; me.name = n; LS.set('tc_csr_me', me); toast('Name saved ✓'); renderMore(); };
   $('view').querySelectorAll('[data-ap]').forEach((b) => (b.onclick = () => decideReset(b.dataset.ap, true)));
