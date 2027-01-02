@@ -226,7 +226,7 @@ const pageOf=id=>pages.find(p=>p.id===id)||{name:'Manual',color:'#888'};
 const sw=s=>{const [bg,,ac]=(s.colors||[]).map(hex);return `<div class="sw" style="background:${bg}"><i style="background:${ac}"></i></div>`};
 
 /* ---------- nav ---------- */
-const NAV=[['dash','Dashboard'],['inbox','Inbox'],['briefs','Briefs'],['finder','Inspiration Finder'],['quotes','Quotations'],['proposals','Proposals'],['projects','Projects'],['stories','Stories'],['works','Sample Works'],['library','Library'],['pages','Connected Pages']];
+const NAV=[['dash','Dashboard'],['inbox','Inbox'],['briefs','Briefs'],['finder','Inspiration Finder'],['quotes','Quotations'],['proposals','Proposals'],['projects','Projects'],['stories','Stories'],['works','Sample Works'],['scripts','Scripts'],['library','Library'],['pages','Connected Pages']];
 function renderNav(){
   const n=threads.filter(t=>(t.status||'new')==='new').length;
   $('navs').innerHTML=NAV.map(([k,l])=>`<button class="nav${view===k?' on':''}" data-go="${k}"><span class="d"></span>${l}${k==='inbox'&&n?`<em>${n}</em>`:''}</button>`).join('');
@@ -381,6 +381,33 @@ function fixName(th){if(!th||th.source!=='fb'||!th.psid||th.name!=='Messenger us
 $('work').addEventListener('submit',async e=>{if(e.target.id!=='replyF')return;e.preventDefault();const v=$('replyIn').value.trim(),th=threads.find(t=>t.id===cur);if(!v||!th)return;
  if(th.source==='fb'&&th.psid){const b=e.target.querySelector('button');b.disabled=true;b.textContent='Sending…';try{await fbCall({threadId:th.id,text:v});$('replyIn').value='';toast('Sent to Messenger ✓')}catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Send'}return}
  save(th,{messages:[...(th.messages||[]),{from:'me',text:v,at:Date.now(),...(th.source==='web'?{via:'web'}:{})}],...(th.source==='web'?{humanAt:Date.now(),needsHuman:false}:{})});$('replyIn').value='';if(th.source==='web')toast('Sent to website chat ✓')});
+
+/* ---------- scripts ---------- */
+let scripts=[],scEdit=null;
+function renderScripts(){const L=$('scList');if(!L)return;
+  const cats=[...new Set(scripts.map(x=>x.cat).filter(Boolean))].sort();
+  const F=$('scFilter'),cur=F.value;F.innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
+  $('scCats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
+  const rows=scripts.filter(x=>!F.value||x.cat===F.value).sort((a,b)=>(a.order??a.createdAt??0)-(b.order??b.createdAt??0));
+  L.innerHTML=rows.length?rows.map(x=>`<article class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:flex-start;gap:10px"><b style="font-size:16px;flex:1">${esc(x.title)}</b>${x.cat?`<span class="tag t-quoted" style="flex:none">${esc(x.cat)}</span>`:''}</div>
+    <div style="white-space:pre-wrap;font-size:13px;line-height:1.55;background:rgba(127,127,127,.08);border-radius:10px;padding:12px;max-height:240px;overflow:auto">${esc(x.text)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-sccopy="${esc(x.id)}">📋 Copy</button><button class="gh sm" data-scedit="${esc(x.id)}">Edit</button><button class="gh sm" data-scdel="${esc(x.id)}" style="color:#d92d20">Delete</button></div></article>`).join('')
+  :'<p class="empty">No scripts yet. Tap + Add script to save your first one.</p>'}
+function scOpenForm(x){scEdit=x?x.id:null;$('scForm').style.display='';$('scFormTitle').textContent=x?'Edit script':'Add script';
+  $('scTitle').value=x?.title||'';$('scCat').value=x?.cat||'';$('scText').value=x?.text||'';$('scForm').scrollIntoView({behavior:'smooth',block:'start'});$('scTitle').focus()}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+  if(t.id==='scAddBtn'){scOpenForm(null);return}
+  if(t.id==='scCancel'){$('scForm').style.display='none';scEdit=null;return}
+  const c=t.closest('[data-sccopy]');if(c){const x=scripts.find(y=>y.id===c.dataset.sccopy);if(x)copyText(x.text);return}
+  const ed=t.closest('[data-scedit]');if(ed){const x=scripts.find(y=>y.id===ed.dataset.scedit);if(x)scOpenForm(x);return}
+  const d=t.closest('[data-scdel]');if(d){const x=scripts.find(y=>y.id===d.dataset.scdel);if(!x||!confirm('Delete the script "'+x.title+'"?'))return;db.doc('scripts/'+x.id).delete().then(()=>toast('Deleted'))}});
+document.addEventListener('change',e=>{if(e.target.id==='scFilter')renderScripts()});
+document.addEventListener('submit',e=>{if(e.target.id!=='scForm')return;e.preventDefault();if(!db)return;
+  const data={title:$('scTitle').value.trim(),cat:$('scCat').value.trim(),text:$('scText').value.replace(/\s+$/,'')};
+  if(!data.title||!data.text.trim()){toast('Title and text are required');return}
+  const id=scEdit||('s_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),old=scripts.find(x=>x.id===id);
+  db.doc('scripts/'+id).set({...(old||{}),...data,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()}).then(()=>{$('scForm').style.display='none';scEdit=null;toast('Script saved ✓')}).catch(()=>toast('Save failed'))});
 
 /* ---------- sample works ---------- */
 let works=[],wkSel=new Set(),wkEdit=null;
@@ -615,7 +642,7 @@ $('pageList').addEventListener('click',async e=>{
 /* ---------- render + data ---------- */
 function renderView(){
   if(view==='dash')renderDash();else if(view==='inbox')renderInbox();else if(view==='briefs')renderBriefs();else if(view==='finder'){renderPicker();renderRes()}
-  else if(view==='quotes')renderQuotes();else if(view==='projects')renderBoard();else if(view==='library')renderLib();else if(view==='pages')renderPages();else if(view==='stories')renderStories();else if(view==='works')renderWorks();
+  else if(view==='quotes')renderQuotes();else if(view==='projects')renderBoard();else if(view==='library')renderLib();else if(view==='pages')renderPages();else if(view==='stories')renderStories();else if(view==='works')renderWorks();else if(view==='scripts')renderScripts();
 }
 const rerender=()=>{renderNav();renderView()};
 (async()=>{
@@ -625,6 +652,7 @@ const rerender=()=>{renderNav();renderView()};
   const done=()=>{if(loaded.sites&&loaded.threads)clearTimeout(timer)};
   db.collection('sites').onSnapshot(s=>{sites=s.docs.map(d=>({id:d.id,...d.data()}));loaded.sites=true;done();if(view!=='quotes')rerender();else renderNav()},()=>{loaded.sites=true;rerender()});
   db.collection('threads').onSnapshot(s=>{threads=s.docs.map(d=>({id:d.id,...d.data()}));notifyNew();loaded.threads=true;done();rerender()},()=>{loaded.threads=true;rerender()});
+  db.collection('scripts').onSnapshot(s=>{scripts=s.docs.map(d=>({id:d.id,...d.data()}));if(view==='scripts')renderScripts()},()=>{});
   db.collection('works').onSnapshot(s=>{works=s.docs.map(d=>({id:d.id,...d.data()}));if(view==='works')renderWorks()},()=>{});
   db.collection('stories').onSnapshot(s=>{stories=s.docs.map(d=>({id:d.id,...d.data()}));if(view==='stories')renderStories()},()=>{});
   db.collection('pages').onSnapshot(s=>{pages=s.docs.map(d=>({id:d.id,...d.data()}));rerender()},()=>{});

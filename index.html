@@ -163,6 +163,20 @@
   </form>
   <div id="wkList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px"></div>
 </section>
+<section class="view" id="v-scripts">
+  <div class="top"><h1>Scripts</h1><div style="margin-left:auto;display:flex;gap:10px;align-items:center"><select id="scFilter" style="width:auto;min-width:170px"><option value="">All categories</option></select><button class="btn" id="scAddBtn">+ Add script</button></div></div>
+  <p class="muted" style="margin:-8px 0 16px;font-size:13px">Ready-made replies for clients. Tap <b>Copy</b>, then paste it in Messenger.</p>
+  <form id="scForm" class="card sec" style="display:none;margin-bottom:16px">
+    <h3 id="scFormTitle" style="margin:0 0 12px">Add script</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+      <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mute)">Script title *<input id="scTitle" type="text" required maxlength="80" placeholder="e.g. Greeting / first reply"></label>
+      <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mute)">Category<input id="scCat" type="text" maxlength="40" list="scCats" placeholder="e.g. Greeting, Pricing, Follow-up"><datalist id="scCats"></datalist></label>
+    </div>
+    <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mute);margin-top:12px">Script text *<textarea id="scText" required rows="9" maxlength="4000" placeholder="Type or paste the message here…" style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line,#ddd);resize:vertical"></textarea></label>
+    <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" type="submit">Save script</button><button class="gh" type="button" id="scCancel">Cancel</button></div>
+  </form>
+  <div id="scList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px"></div>
+</section>
 <section class="view" id="v-pages">
   <div class="top"><h1>Connected Pages</h1><button class="btn" data-act="addpage">+ Add Page</button></div>
   <div class="card sec" style="margin-bottom:14px"><p style="margin:0" class="muted">Pages are ready here, but messages only flow in once the Meta app is set up and connected. Until then, add client messages with <b>+ New brief</b>.</p></div>
@@ -219,6 +233,6 @@
 </form></dialog>
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=works1"></script>
+<script src="app.js?v=scripts1"></script>
 </body>
 </html>
