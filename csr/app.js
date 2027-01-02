@@ -367,7 +367,7 @@ const quoteText = (name, o) => { const q = o.quote; return [`Quotation for ${nam
 function offerHTML(o, name) {
   if (!o || !o.quote) return '';
   const q = o.quote;
-  return `<div class="card" style="border-color:#6B4A14"><h2>💡 What to offer</h2>${(o.services || []).map((x) => `<div style="margin-bottom:10px"><b>${esc(x.name)}</b><div class="mute sm">${esc(x.why)}</div></div>`).join('')}</div>
+  return `${o.fallback ? '<div class="banner">⚙️ Gemini was busy, so these are automatic suggestions from the system. Check them before sending. You can paste the chat again later for a more exact Gemini offer.</div>' : ''}<div class="card" style="border-color:#6B4A14"><h2>💡 What to offer</h2>${(o.services || []).map((x) => `<div style="margin-bottom:10px"><b>${esc(x.name)}</b><div class="mute sm">${esc(x.why)}</div></div>`).join('')}</div>
   <div class="card"><div class="row"><h2 style="margin:0;flex:1">🧾 Quotation (base price)</h2><button class="gh s" data-cq>📋 Copy</button></div>
   <div style="margin-top:10px">${q.items.map((i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(i.label)}</span><b>${peso(i.price)}</b></div>`).join('')}
   <div class="row" style="padding:10px 0 2px"><b style="flex:1">Total</b><b style="font-size:20px;color:var(--accent)">${peso(q.total)}</b></div>
@@ -581,7 +581,7 @@ function renderMore() {
   ${isOwner ? `<div class="card"><h2>Password reset requests</h2>${resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).length ? resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).map((r) => `<div class="client" style="cursor:default"><div class="av" style="background:${colorOf(r.username)}">${esc(initials(r.username))}</div><div class="t"><b>${esc(r.username)}</b><p>${esc(ago(Date.parse(r.created_at)))}${r.device ? ' · ' + esc(r.device) : ''}</p></div>${r.status === 'pending' ? `<div style="display:grid;gap:6px"><button class="btn" style="min-height:34px;padding:6px 12px;font-size:13px" data-ap="${esc(r.id)}">Approve</button><button class="gh s danger" data-dn="${esc(r.id)}">Deny</button></div>` : '<span class="tag t-won">Approved</span>'}</div>`).join('') : '<p class="mute sm" style="margin:0">No requests right now.</p>'}<p class="mute sm" style="margin:10px 0 0">Only approve a request you know your teammate sent. After approval, only the phone that asked can set the new password (valid for 24 hours).</p></div>` : ''}
   <div class="card"><h2>Security</h2><div style="display:grid;gap:8px"><button class="gh" id="mLock">🔒 Lock now</button><button class="gh" id="mPin">🔢 Change PIN</button><button class="gh" id="mSync">⟳ Sync now</button><button class="gh danger" id="mOut">Sign out and clear this phone</button></div>
   <p class="mute sm" style="margin:12px 0 0">The app locks after ${LOCK_AFTER / 60000} minutes away. Your PIN stays on this phone only. Sign out if you lose the phone or hand it to someone else.</p></div>
-  <p class="mute sm" style="text-align:center">Torocrest CSR · v8 · <span id="syncL"></span></p>`;
+  <p class="mute sm" style="text-align:center">Torocrest CSR · v9 · <span id="syncL"></span></p>`;
   setSyncLabel();
   $('mNameB').onclick = () => { const n = $('mName').value.trim(); if (!n) return; me.name = n; LS.set('tc_csr_me', me); toast('Name saved ✓'); renderMore(); };
   $('view').querySelectorAll('[data-ap]').forEach((b) => (b.onclick = () => decideReset(b.dataset.ap, true)));

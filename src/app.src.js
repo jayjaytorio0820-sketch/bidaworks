@@ -353,6 +353,7 @@ function renderBrief(th){
       ${b.notes?`<dt>Notes</dt><dd>${esc(b.notes)}</dd>`:''}
     </dl>
     <div class="box"><h4>TOP INSPIRATION MATCHES</h4>${top.length?`<div class="mini">${top.map(({s,pct})=>{const [bg]=(s.colors||[]).map(hex);return `<a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener"><div class="pv" style="background:${bg}"><i>${pct}%</i></div><span>${esc(s.name)}</span></a>`}).join('')}</div>`:'<p class="muted" style="margin:0;font-size:13px">Add more details to see matches.</p>'}</div>
+    ${offerBox(th)}
     ${quoteBox(b)}
     ${payBox(th,b)}
     <label style="display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mute)">Branding<select id="brSel">${BRANDING.map(x=>`<option value="${x.id}"${(b.branding||'')===x.id?' selected':''}>${x.n}${x.id?' · '+peso(+prices.branding[x.id]||x.p):''}</option>`).join('')}</select></label>
@@ -421,6 +422,34 @@ document.addEventListener('click',async e=>{const ok=e.target.closest&&e.target.
   const{data,error}=await window.bwSupabase.functions.invoke('csr-reset',{body:{action:'decide',id,approve:!!ok}});
   toast(error||!data?.ok?'Could not save. Try again.':ok?'Approved ✓ They can now set a new password.':'Denied');loadResets(true)});
 setInterval(()=>{if(view==='dash'&&!document.hidden)loadResets()},60000);
+
+/* ---------- suggested services (Gemini, or system rules when Gemini is busy) ---------- */
+let sugBusy=null;
+function offerBox(th){const o=th.offer;
+  const btn=`<button class="gh sm" data-sug="${esc(th.id)}" ${sugBusy===th.id?'disabled':''}>${sugBusy===th.id?'Thinking…':o?'↻ Suggest again':'✨ Suggest services'}</button>`;
+  if(!o||!o.quote)return `<div class="box"><div style="display:flex;align-items:center;gap:8px"><h4 style="margin:0;flex:1">SUGGESTED SERVICES</h4>${btn}</div><p class="muted" style="margin:8px 0 0;font-size:13px">Let Gemini read this conversation and suggest what to offer, with a base-price quote and spiels.</p></div>`;
+  const q=o.quote;
+  return `<div class="box"><div style="display:flex;align-items:center;gap:8px"><h4 style="margin:0;flex:1">SUGGESTED SERVICES</h4>${btn}</div>
+  ${o.fallback?'<p style="margin:8px 0 0;font-size:12px;background:#FFF4E0;color:#7A4B00;border-radius:8px;padding:6px 8px">⚙️ Automatic suggestion (Gemini was busy). Tap Suggest again later for Gemini\'s version.</p>':''}
+  ${(o.services||[]).map(x=>`<div style="margin-top:10px"><b style="font-size:14px">${esc(x.name)}</b><div class="muted" style="font-size:12px">${esc(x.why)}</div></div>`).join('')}
+  <div style="margin-top:12px;border-top:1px solid var(--line,#eee);padding-top:8px">${q.items.map(i=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0"><span>${esc(i.label)}</span><b>${i.price<0?'−':''}${peso(Math.abs(i.price))}</b></div>`).join('')}
+  <div style="display:flex;justify-content:space-between;margin-top:6px"><b>Total</b><b style="color:#E4572E">${peso(q.total)}</b></div><div class="muted" style="font-size:12px">50% down ${peso(q.down)}${q.delivery?' · '+esc(q.delivery):''}</div>${o.quoteNote?`<div style="font-size:12px;margin-top:4px">📝 ${esc(o.quoteNote)}</div>`:''}
+  <button class="gh sm" data-sugq="${esc(th.id)}" style="margin-top:8px">Copy quote</button></div>
+  ${(o.spiels||[]).length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:13px">💬 Spiels for the CSR (${o.spiels.length})</summary>${o.spiels.map((x,i)=>`<div style="margin-top:8px"><div style="display:flex;align-items:center;gap:6px"><span class="chip" style="font-size:11px">${esc(x.when)}</span><span style="flex:1"></span><button class="gh sm" data-sugs="${esc(th.id)}:${i}">Copy</button></div><p style="margin:4px 0 0;font-size:13px;white-space:pre-wrap">${esc(x.say)}</p></div>`).join('')}</details>`:''}</div>`}
+const convoText=th=>(th.messages||[]).map(m=>(m.from==='me'?'Torocrest: ':'Client: ')+m.text).join('\n').slice(-25000);
+document.addEventListener('click',async e=>{if(!e.target.closest)return;
+  const sg=e.target.closest('[data-sug]');
+  if(sg){const th=threads.find(t=>t.id===sg.dataset.sug);if(!th||sugBusy)return;const text=convoText(th);if(!text.trim()){toast('No conversation yet to read');return}
+    sugBusy=th.id;renderInbox();
+    try{const{data,error}=await window.bwSupabase.functions.invoke('csr-brief',{body:{text,existing:{name:th.name,brief:th.brief||{},summary:th.summary||'',status:th.status}}});
+      if(error||!data?.ok)throw new Error(data?.error||'failed');
+      const fresh=threads.find(t=>t.id===th.id)||th;await save(fresh,{offer:data.offer,summary:fresh.summary||data.brief.summary,nextStep:data.brief.nextStep||fresh.nextStep||''});
+      toast(data.fallback?'Gemini is busy, so the system made automatic suggestions':'Suggestions ready ✓')}
+    catch(err){toast('Could not get suggestions. Try again.')}
+    sugBusy=null;renderInbox();return}
+  const sq=e.target.closest('[data-sugq]');if(sq){const th=threads.find(t=>t.id===sq.dataset.sugq),q=th?.offer?.quote;if(!q)return;
+    copyText([`Quotation for ${th.name}`,...q.items.map(i=>`• ${i.label}: ${i.price<0?'-':''}${peso(Math.abs(i.price))}`),`Total: ${peso(q.total)}`,`50% down payment: ${peso(q.down)} · balance on completion`,q.delivery?`Delivery: ${q.delivery}`:'','Base prices. Final price is confirmed after a free 15-minute consultation.'].filter(Boolean).join('\n'));return}
+  const ss=e.target.closest('[data-sugs]');if(ss){const[id,i]=ss.dataset.sugs.split(':'),th=threads.find(t=>t.id===id);const x=th?.offer?.spiels?.[+i];if(x)copyText(x.say)}});
 
 /* ---------- sample works ---------- */
 let works=[],wkSel=new Set(),wkEdit=null;
