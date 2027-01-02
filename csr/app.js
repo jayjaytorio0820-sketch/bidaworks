@@ -332,46 +332,30 @@ async function submitPaste() {
 }
 
 
-/* ---------- add a new client by typing ---------- */
+/* ---------- add a new client (name only) ---------- */
 function openNewClient() {
   const el = document.createElement('div'); el.className = 'sheet';
-  const F = (id, label, ph, area) => `<label class="f">${label}${area ? `<textarea id="${id}" rows="3" placeholder="${ph}"></textarea>` : `<input id="${id}" placeholder="${ph}">`}</label>`;
   el.innerHTML = `<div class="box" role="dialog" aria-label="New client"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">New client</h2><span class="sp"></span><button class="gh s" data-x>Close</button></div>
-  <p class="mute sm" style="margin:0 0 14px">Type what you know about the client from Facebook. Only the name is required. Gemini will turn it into a brief.</p>
-  ${F('nName', 'Full name (Facebook name) *', 'e.g. Ana Cruz')}${F('nBiz', 'Business / company', 'e.g. Ana Bakes')}${F('nType', 'Type of business', 'e.g. Home bakery')}
-  ${F('nNeeds', 'What they want made', 'e.g. Website with online ordering and GCash', 1)}${F('nContact', 'Contact number / email', 'e.g. 0917 123 4567')}
-  ${F('nBudget', 'Budget', 'e.g. ₱5,000')}${F('nDeadline', 'Deadline', 'e.g. Before February')}${F('nLoc', 'Location', 'e.g. Caloocan')}
-  ${F('nNotes', 'Questions / other notes', 'e.g. Asked how long delivery takes', 1)}
-  <label class="f">Status<select id="nSt">${STATUS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
-  <button class="btn block" data-gen>✨ Generate brief with Gemini</button>
-  <button class="gh" style="width:100%;margin-top:8px" data-plain>Save without Gemini</button></div>`;
+  <p class="mute sm" style="margin:0 0 14px">Type the client's name as it shows on Facebook. Next, paste your chat with them and Gemini will fill in the rest.</p>
+  <form id="ncf"><label class="f">Client name<input id="nName" placeholder="e.g. Ana Cruz" maxlength="80" autocomplete="off" required></label>
+  <button class="btn block" id="ncb">Add client</button></form></div>`;
   document.body.appendChild(el);
-  const close = () => el.remove();
-  el.onclick = (e) => { if (e.target === el || e.target.closest('[data-x]')) close(); };
+  el.onclick = (e) => { if (e.target === el || e.target.closest('[data-x]')) el.remove(); };
   setTimeout(() => el.querySelector('#nName').focus(), 50);
-  const v = (id) => el.querySelector('#' + id).value.trim();
-  const typed = () => ({ name: v('nName'), biz: v('nBiz'), bizType: v('nType'), needs: v('nNeeds'), contact: v('nContact'), budget: v('nBudget'), deadline: v('nDeadline'), location: v('nLoc'), questions: v('nNotes'), status: v('nSt') });
-  const asText = (t) => `New client details typed by the CSR (not a chat):\nName: ${t.name}\nBusiness: ${t.biz}\nType of business: ${t.bizType}\nWants: ${t.needs}\nContact: ${t.contact}\nBudget: ${t.budget}\nDeadline: ${t.deadline}\nLocation: ${t.location}\nQuestions / notes: ${t.questions}\nStatus chosen by the CSR: ${SN[t.status]}`;
-  const blankBrief = (t) => ({ ...t, summary: `${t.name}${t.biz ? ' of ' + t.biz : ''} was added by ${me.name}.${t.needs ? ' Wants: ' + t.needs + '.' : ''}`, nextStep: '', package: '', ind: [], sty: [], feat: [] });
-  el.querySelector('[data-plain]').onclick = () => {
-    const t = typed(); if (!t.name) { toast('Type the client name first'); return; }
-    const d = { id: uid36('q'), at: Date.now(), text: asText(t), clientId: null, brief: blankBrief(t), imgCount: 0, manual: true };
-    drafts.unshift(d); saveDrafts(); close(); renderView(); openReview(d);
-  };
-  el.querySelector('[data-gen]').onclick = async (e) => {
-    const t = typed(); if (!t.name) { toast('Type the client name first'); return; }
-    const text = asText(t);
-    if (!online() || !(await hasSession())) {
-      queue.push({ id: uid36('q'), at: Date.now(), text, images: [], clientId: null }); if (!saveQueue()) { queue.pop(); return; }
-      close(); toast('Saved to queue. Gemini will write the brief when you are online.'); renderView(); return;
-    }
-    const b = e.currentTarget; b.disabled = true; b.innerHTML = '<span class="loading"></span> Gemini is writing the brief…';
-    try {
-      const g = await callBrief({ text });
-      const brief = { ...g }; for (const [k, val] of Object.entries(t)) if (val) brief[k] = val; // what the CSR typed always wins
-      const d = { id: uid36('q'), at: Date.now(), text, clientId: null, brief, imgCount: 0, manual: true };
-      drafts.unshift(d); saveDrafts(); close(); renderView(); openReview(d);
-    } catch (err) { b.disabled = false; b.textContent = '✨ Generate brief with Gemini'; toast(err.message); }
+  el.querySelector('#ncf').onsubmit = async (e) => {
+    e.preventDefault(); const name = el.querySelector('#nName').value.trim(); if (!name) return;
+    const dup = threads.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (dup && !confirm(`${dup.name} is already a client. Add another client with the same name?`)) { el.remove(); openClient(dup.id); return; }
+    if (!online() || !(await hasSession())) { toast(online() ? 'Please sign in again first.' : 'You are offline. Connect to the internet to add a client.'); return; }
+    const btn = el.querySelector('#ncb'); btn.disabled = true; btn.innerHTML = '<span class="loading"></span> Adding…';
+    const now = Date.now(), id = uid36('c');
+    const doc = { name, page: '', status: 'new', source: 'csr', messages: [], brief: {}, summary: '', nextStep: '', package: '', csr: { uid: me.uid, name: me.name }, history: [{ at: now, by: me.name, status: 'new', note: 'Client added' }], createdAt: now, updatedAt: now };
+    const { error } = await sb.from('bw_docs').upsert({ collection: 'threads', id, data: doc }, { onConflict: 'collection,id' });
+    if (error) { btn.disabled = false; btn.textContent = 'Add client'; toast('Could not add the client. Check your internet or sign in again.'); return; }
+    threads.unshift(slim(id, doc)); saveCache(); el.remove();
+    pasteFor = id; go('paste'); toast(`${name} added ✓ Now paste your chat with them.`);
+    setTimeout(() => { const t = $('pText'); if (t) { t.focus(); t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 80);
+    sync();
   };
 }
 
@@ -527,7 +511,7 @@ function renderMore() {
   ${isOwner ? `<div class="card"><h2>Password reset requests</h2>${resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).length ? resetReqs.filter((r) => ['pending', 'approved'].includes(r.status)).map((r) => `<div class="client" style="cursor:default"><div class="av" style="background:${colorOf(r.username)}">${esc(initials(r.username))}</div><div class="t"><b>${esc(r.username)}</b><p>${esc(ago(Date.parse(r.created_at)))}${r.device ? ' · ' + esc(r.device) : ''}</p></div>${r.status === 'pending' ? `<div style="display:grid;gap:6px"><button class="btn" style="min-height:34px;padding:6px 12px;font-size:13px" data-ap="${esc(r.id)}">Approve</button><button class="gh s danger" data-dn="${esc(r.id)}">Deny</button></div>` : '<span class="tag t-won">Approved</span>'}</div>`).join('') : '<p class="mute sm" style="margin:0">No requests right now.</p>'}<p class="mute sm" style="margin:10px 0 0">Only approve a request you know your teammate sent. After approval, only the phone that asked can set the new password (valid for 24 hours).</p></div>` : ''}
   <div class="card"><h2>Security</h2><div style="display:grid;gap:8px"><button class="gh" id="mLock">🔒 Lock now</button><button class="gh" id="mPin">🔢 Change PIN</button><button class="gh" id="mSync">⟳ Sync now</button><button class="gh danger" id="mOut">Sign out and clear this phone</button></div>
   <p class="mute sm" style="margin:12px 0 0">The app locks after ${LOCK_AFTER / 60000} minutes away. Your PIN stays on this phone only. Sign out if you lose the phone or hand it to someone else.</p></div>
-  <p class="mute sm" style="text-align:center">Torocrest CSR · v5 · <span id="syncL"></span></p>`;
+  <p class="mute sm" style="text-align:center">Torocrest CSR · v6 · <span id="syncL"></span></p>`;
   setSyncLabel();
   $('mNameB').onclick = () => { const n = $('mName').value.trim(); if (!n) return; me.name = n; LS.set('tc_csr_me', me); toast('Name saved ✓'); renderMore(); };
   $('view').querySelectorAll('[data-ap]').forEach((b) => (b.onclick = () => decideReset(b.dataset.ap, true)));
